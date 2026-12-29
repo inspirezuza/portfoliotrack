@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Serve the demo directly from public, outside the database-backed app layout.
+  async rewrites() {
+    return [{ source: "/test", destination: "/test.html" }];
+  },
   async redirects() {
     return [
       {

@@ -2,7 +2,31 @@ import { test, expect } from "@playwright/test";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const prototype = pathToFileURL(resolve("docs/prototype/index.html")).href;
+const prototype = pathToFileURL(resolve("public/test.html")).href;
+
+test("the public test path serves only the standalone prototype", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const unexpected: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.origin !== origin ||
+      request.method() !== "GET" ||
+      (url.pathname !== "/test" && !url.pathname.startsWith("/test/"))
+    ) {
+      unexpected.push(request.url());
+    }
+  });
+  const response = await page.goto("/test");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(/PortfolioTrack · Prototype/);
+  await expect(page.locator(".ring strong")).toHaveText("8");
+  await expect(page.locator(".grid")).toHaveCSS("display", "grid");
+  await page.getByRole("link", { name: "ธุรกรรม", exact: true }).click();
+  await expect(page).toHaveURL(/\/test#transactions$/);
+  await expect(page.locator(".ledger tbody tr")).toHaveCount(8);
+  expect(unexpected).toEqual([]);
+});
 
 test("prototype stays offline and supports portfolio drilldown on mobile", async ({ page }) => {
   const network: string[] = [];
