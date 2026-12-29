@@ -1,14 +1,10 @@
 import "server-only";
 
-import {
-  dailyPriceColumns,
-  intradayPriceColumns,
-  type DailyPrice,
-  type IntradayBar,
-} from "@/lib/db/price-columns";
+import { loadDailyPrices, loadIntradayPrices } from "@/lib/db/price-history";
+import type { DailyPrice, IntradayBar } from "@/lib/db/price-columns";
 import { eq, or } from "drizzle-orm";
 import { db } from "@/lib/db/runtime";
-import { historicalPrices, instruments, intradayPrices, priceSnapshots } from "@/lib/db/schema";
+import { instruments, priceSnapshots } from "@/lib/db/schema";
 import { refreshMarketDataTargets } from "@/lib/market/provider";
 import { instrumentInputSchema, type InstrumentInput } from "@/lib/validation/instrument";
 import { createInstrument, InstrumentServiceError } from "@/server/transactions";
@@ -227,14 +223,8 @@ export function buildBenchmarkComparisonPayload({
 
 async function loadComparisonPayload(instrument: InstrumentRow) {
   const [historicalPriceRows, intradayPriceRows, priceSnapshotRows] = await Promise.all([
-    db
-      .select(dailyPriceColumns)
-      .from(historicalPrices)
-      .where(eq(historicalPrices.instrumentId, instrument.id)),
-    db
-      .select(intradayPriceColumns)
-      .from(intradayPrices)
-      .where(eq(intradayPrices.instrumentId, instrument.id)),
+    loadDailyPrices([instrument.id]),
+    loadIntradayPrices([instrument.id]),
     db.select().from(priceSnapshots).where(eq(priceSnapshots.instrumentId, instrument.id)),
   ]);
 

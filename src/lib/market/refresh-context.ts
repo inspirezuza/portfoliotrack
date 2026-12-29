@@ -1,7 +1,10 @@
 import type { instruments } from "@/lib/db/schema";
 
 export type RefreshTarget = {
-  instrument: typeof instruments.$inferSelect;
+  instrument: Pick<
+    typeof instruments.$inferSelect,
+    "id" | "symbol" | "currency" | "providerSymbol"
+  >;
   historyStartDate: string | null;
 };
 

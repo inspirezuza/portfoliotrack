@@ -146,6 +146,15 @@ async function runAutoRefreshBestEffort(context: RefreshContext, timeoutMs: numb
   }
 }
 
+const refreshInstrumentColumns = {
+  id: instruments.id,
+  symbol: instruments.symbol,
+  currency: instruments.currency,
+  providerSymbol: instruments.providerSymbol,
+  underlyingProviderSymbol: instruments.underlyingProviderSymbol,
+  fxProviderSymbol: instruments.fxProviderSymbol,
+};
+
 async function buildRefreshContext({
   portfolioId: portfolioIdInput,
   includeBenchmark = true,
@@ -160,7 +169,7 @@ async function buildRefreshContext({
     transactionRows,
   ] = await Promise.all([
     getMarketSettings(),
-    db.select().from(instruments),
+    db.select(refreshInstrumentColumns).from(instruments),
     db
       .select({
         instrumentId: transactions.instrumentId,
@@ -174,7 +183,7 @@ async function buildRefreshContext({
   const missing = getMissingBenchmarkWatchlistInstruments(instrumentRows.map((row) => row.symbol));
   if (missing.length) {
     await insertBenchmarkWatchlistInstruments(missing);
-    instrumentRows = await db.select().from(instruments);
+    instrumentRows = await db.select(refreshInstrumentColumns).from(instruments);
   }
   const today = getCurrentLocalIsoDate();
   const refreshTargets = buildMarketRefreshTargets({
@@ -211,7 +220,11 @@ export async function ensureFreshMarketDataCache({
 
   const targetInstrumentIds = targets.map((target) => target.instrument.id);
   const snapshotRows = await db
-    .select()
+    .select({
+      instrumentId: priceSnapshots.instrumentId,
+      currency: priceSnapshots.currency,
+      asOf: priceSnapshots.asOf,
+    })
     .from(priceSnapshots)
     .where(inArray(priceSnapshots.instrumentId, targetInstrumentIds));
   const snapshotByInstrumentId = new Map(

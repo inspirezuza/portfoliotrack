@@ -1,7 +1,7 @@
 import { databaseUnavailableResponse, reportDatabaseOutage } from "@/lib/db/availability";
 import { NextResponse } from "next/server";
 import { isAuthorizedGitHubActionsCronRequest } from "@/lib/auth/github-actions-oidc";
-import { ensureDefaultPortfolio, listPortfolios } from "@/server/portfolios";
+import { getPortfoliosEnsuringDefault } from "@/server/portfolios";
 import { scheduleMarketRefreshWorker } from "@/server/market-refresh-batches";
 import {
   startDailyAutoMarketRefresh,
@@ -96,8 +96,7 @@ export async function handleMarketDataCronRequest(request: Request, slotInput: s
   }
 
   try {
-    await ensureDefaultPortfolio();
-    const portfolios = await listPortfolios();
+    const portfolios = await getPortfoliosEnsuringDefault();
     const results: PortfolioRefreshResult[] = [];
 
     for (const portfolio of portfolios) {

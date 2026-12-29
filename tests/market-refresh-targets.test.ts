@@ -5,12 +5,10 @@ import {
   BENCHMARK_WATCHLIST,
 } from "@/lib/market/benchmark-watchlist";
 import { buildMarketRefreshTargets } from "@/lib/market/refresh-targets";
+import type { Instrument } from "@/lib/db/schema";
 import type { RefreshTarget } from "@/lib/market/refresh-context";
 
-function createInstrument(
-  id: number,
-  overrides: Partial<RefreshTarget["instrument"]> = {},
-): RefreshTarget["instrument"] {
+function createInstrument(id: number, overrides: Partial<Instrument> = {}): Instrument {
   const symbol = overrides.symbol ?? `SYM${id}`;
 
   return {

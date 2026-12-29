@@ -11,11 +11,12 @@
     ]
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "demo:build": "node scripts/build-demo.mjs",
+    "dev": "node scripts/build-demo.mjs && next dev",
+    "build": "node scripts/build-demo.mjs && next build",
     "start": "next start",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/build-demo.mjs && playwright test",
     "test:e2e:headed": "playwright test --headed",
     "typecheck": "tsc --noEmit --pretty false",
     "verify": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build",
@@ -58,6 +59,7 @@
     "@types/react-dom": "^19.2.3",
     "autoprefixer": "^10.4.20",
     "drizzle-kit": "^0.31.10",
+    "esbuild": "0.28.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^16.2.6",
     "eslint-config-prettier": "^10.1.8",

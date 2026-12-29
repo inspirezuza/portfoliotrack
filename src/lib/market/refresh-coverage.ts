@@ -117,7 +117,10 @@ export async function hasIncompleteHistoricalData({
   snapshotByInstrumentId,
 }: {
   targets: RefreshTarget[];
-  snapshotByInstrumentId: Map<number, typeof priceSnapshots.$inferSelect>;
+  snapshotByInstrumentId: Map<
+    number,
+    Pick<typeof priceSnapshots.$inferSelect, "currency" | "asOf">
+  >;
 }) {
   const historyTargets = targets.filter((target) => target.historyStartDate != null);
   const coverageByInstrument = await getHistoryCoverageByInstrument(historyTargets);

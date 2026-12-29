@@ -49,7 +49,9 @@ export function buildMarketSettingsFromRows(settings: MarketSettingRow[]): Marke
 }
 
 export async function getMarketSettings(): Promise<MarketSettings> {
-  const settings = await db.select().from(appSettings);
+  const settings = await db
+    .select({ key: appSettings.key, value: appSettings.value })
+    .from(appSettings);
 
   return buildMarketSettingsFromRows(settings);
 }

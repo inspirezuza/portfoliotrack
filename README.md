@@ -19,6 +19,18 @@ For the latest layout and visual-design review, read [docs/UX_REVIEW.md](docs/UX
 - Local UI preferences for `EN / TH` shell language and `light / dark` theme.
 - Fullscreen application shell optimized for a dense personal finance workspace.
 
+## Standalone test workspace
+
+Open `/test` to try the redesigned dashboard, holdings, trades, and portfolio management using fictional data. The page loads static assets under `/test/`. Portfolio changes stay in the open tab and reset on reload. The account menu switches between simulated admin and viewer roles. The refresh button changes sample quotes and the demo uses a fixed USD/THB exchange rate of 34.2. No login credentials, Yahoo requests, or database connection are needed.
+
+The test workspace shares the application's position calculations, return series, transaction validation, Excel format, and import checks. Use the Excel menu on the transactions screen to choose a portfolio and download a template or ledger. Use sample files only. Clear instrument IDs when moving a workbook between catalogs. Import preview runs locally and blocks the whole batch if a row is invalid.
+
+Run `pnpm run demo:build` to regenerate the browser bundles after editing shared TypeScript and before opening `public/test.html` directly. Dev, build and Playwright scripts generate them automatically. The Excel bundle loads only when needed.
+
+## Market history transfer
+
+The dashboard, holdings, asset pages, and benchmark comparisons share a price reader that groups daily data by year and intraday data by month. A bounded process cache keeps only the price points. PostgreSQL checks each group's full content on each read, including historical corrections, and omits payloads already available to that worker. A cold worker receives all requested groups. This saves network transfer at the cost of aggregation work in PostgreSQL. It does not limit total monthly usage or change the refresh schedule.
+
 ## Tech Stack
 
 - Next.js App Router

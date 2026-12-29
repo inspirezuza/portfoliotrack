@@ -7,18 +7,15 @@ import {
   normalizeInstrumentType,
 } from "@/lib/instruments/instrument-types";
 import { getDrInstrumentType } from "@/lib/instruments/dr-metadata";
-import { instrumentInputSchema, type InstrumentInput } from "@/lib/validation/instrument";
+import type { InstrumentInput } from "@/lib/validation/instrument";
 import type { ParsedTransactionExcelRow } from "@/lib/transactions/excel";
 import {
-  getCreateInstrumentKey,
-  getFallbackInstrumentInput,
   getMarket,
-  getOptionalCellString,
   getProviderSymbolCandidates,
   normalizeDisplaySymbol,
-  normalizeLookupValue,
 } from "@/server/transaction-import-export/import-helpers";
-import type { PendingImportInstrument } from "@/server/transaction-import-export/types";
+
+import { prepareImportInstrument } from "./prepare-instrument";
 
 const INSTRUMENT_CREATE_QUOTE_TIMEOUT_MS = 4000;
 
@@ -96,56 +93,6 @@ async function getYahooInstrumentInput({
   return null;
 }
 
-export async function buildCreateInstrument(row: ParsedTransactionExcelRow) {
-  const symbol = getOptionalCellString(row.values.symbol);
-  const providerSymbol = getOptionalCellString(row.values.providerSymbol);
-
-  if (symbol.length === 0 && providerSymbol.length === 0) {
-    return {
-      instrument: null,
-      error: "Symbol or Provider Symbol is required when Instrument Action is CREATE.",
-    };
-  }
-
-  const baseInput = {
-    symbol: symbol || providerSymbol,
-    displayName: getOptionalCellString(row.values.displayName),
-    market: normalizeLookupValue(row.values.market),
-    instrumentType: normalizeLookupValue(row.values.instrumentType),
-    currency: normalizeLookupValue(row.values.currency),
-    providerSymbol,
-  };
-  const yahooInput = await getYahooInstrumentInput(baseInput);
-  const parsedInput = instrumentInputSchema.safeParse(
-    yahooInput ?? getFallbackInstrumentInput(baseInput),
-  );
-
-  if (!parsedInput.success) {
-    const fieldError = Object.values(parsedInput.error.flatten().fieldErrors)
-      .flatMap((messages) => messages ?? [])
-      .find(Boolean);
-
-    return {
-      instrument: null,
-      error: fieldError ?? "New instrument input is invalid.",
-    };
-  }
-
-  const createInstrumentKey = getCreateInstrumentKey(parsedInput.data);
-
-  return {
-    instrument: {
-      id: null,
-      symbol: parsedInput.data.symbol,
-      displayName: parsedInput.data.displayName,
-      market: parsedInput.data.market,
-      instrumentType: parsedInput.data.instrumentType,
-      currency: parsedInput.data.currency,
-      providerSymbol: parsedInput.data.providerSymbol,
-      createInstrumentInput: parsedInput.data,
-      createInstrumentKey,
-      positionInstrumentId: null,
-    } satisfies PendingImportInstrument,
-    error: null,
-  };
+export function buildCreateInstrument(row: ParsedTransactionExcelRow) {
+  return prepareImportInstrument(row, getYahooInstrumentInput);
 }

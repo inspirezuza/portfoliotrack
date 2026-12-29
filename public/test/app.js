@@ -10,6 +10,16 @@
     admin: true,
     book: 0,
     range: "6M",
+    benchmark: "SPYM",
+    performance: "twr",
+    defaultBook: 1,
+    broker: "all",
+    from: "",
+    to: "",
+    refreshed: "",
+    txSort: { key: "tradeDate", direction: "desc" },
+    basis: "cost",
+    horizon: "MAX",
     mode: "value",
     group: "symbol",
     sort: "value",
@@ -34,7 +44,12 @@
   const percent = (value) => (value >= 0 ? "+" : "−") + num(Math.abs(value)) + "%";
   const tone = (value) => (value < 0 ? "negative" : "positive");
   const price = (asset, amount = asset.price) => (asset.market === "US" ? "$" : "฿") + num(amount);
-  const fx = (asset) => (asset.market === "US" ? 34.2 : 1);
+  const core = window.DemoCore;
+  const fx = core.fx;
+  const dayAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const today = dayAgo(0);
+  const quantity = (n) =>
+    state.hidden ? "•••" : n.toLocaleString("en-US", { maximumFractionDigits: 6 });
   const sum = (rows, key) => rows.reduce((a, b) => a + b[key], 0);
   const paths = {
     overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -85,7 +100,7 @@
     TDEX: '<path d="m12 1 11 11-11 11L1 12z" fill="#ffa31b"/><path d="M6 11h8v3H9m9-4h-3" stroke="white" stroke-width="2" fill="none"/>',
   };
   const logo = (symbol) =>
-    `<span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${logos[symbol === "AAPL80" ? "AAPL" : symbol]}</svg></span>`;
+    `<span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">${logos[symbol === "AAPL80" ? "AAPL" : symbol] ?? `<text x="12" y="16" text-anchor="middle" font-size="10" font-weight="bold" fill="currentColor">${symbol.slice(0, 3)}</text>`}</svg></span>`;
   const assets = [
     ["NVDA", "NVIDIA Corporation", "US", 142.16, 1.82, 80, 109.2, 1],
     ["AAPL", "Apple Inc.", "US", 224.41, -0.71, 36, 192.6, 1],
@@ -108,14 +123,29 @@
   }));
   const books = ["", "Global Growth", "Thai & DR"];
   const trades = assets.map((a, i) => ({
+    id: i + 1,
+    fee: 0,
+    notes: "",
     symbol: a.symbol,
     book: a.book,
     qty: a.qty,
     price: a.cost,
     side: "buy",
-    date: `2026-0${1 + i}-12`,
+    date: dayAgo(352 - i * 30),
     broker: i % 2 ? "Webull" : "Dime",
   }));
+  let nextId = trades.length + 1;
+  assets.push(
+    { symbol: "SPYM", name: "S&P 500", price: 83.25, day: 0.43, market: "US", i: assets.length },
+    {
+      symbol: "QQQ",
+      name: "Invesco QQQ Trust",
+      price: 589.83,
+      day: 0.64,
+      market: "US",
+      i: assets.length + 1,
+    },
+  );
   const palette = ["#ff692e", "#5476ec", "#22b7a3", "#ffbc48", "#9b83e9", "#c0c9d7"];
   const find = (symbol) => assets.find((a) => a.symbol === symbol);
   const bookLabel = (id) => (id ? escape(books[id]) : t("All portfolios", "ทุกพอร์ต"));
@@ -126,40 +156,34 @@
       DR: "DR",
       all: t("All markets", "ทุกตลาด"),
     })[id];
-  function holdings(book = state.book) {
-    return assets
-      .map((asset) => {
-        const positions = new Map();
-        for (const row of trades) {
-          if ((book && row.book !== book) || row.symbol !== asset.symbol) continue;
-          let { qty, cost } = positions.get(row.book) ?? { qty: 0, cost: 0 };
-          if (row.side === "buy") {
-            qty += row.qty;
-            cost += row.qty * row.price;
-          } else {
-            cost -= row.qty * (cost / qty);
-            qty -= row.qty;
-          }
-          positions.set(row.book, {
-            qty: Math.round(qty * 100) / 100,
-            cost: qty < 0.001 ? 0 : cost,
-          });
-        }
-        const qty = sum([...positions.values()], "qty"),
-          cost = sum([...positions.values()], "cost");
-        const value = qty * asset.price * fx(asset),
-          basis = cost * fx(asset);
-        return {
-          ...asset,
-          qty,
-          value,
-          basis,
-          gain: value - basis,
-          change: (value * asset.day) / (100 + asset.day),
-        };
-      })
-      .filter((row) => row.qty > 0)
-      .sort((a, b) => b.value - a.value);
+  const positions = (book = state.book) => core.positions(trades, assets, book);
+  const holdings = (book = state.book) => positions(book).filter((r) => r.qty > 0);
+  const tradeRows = (book) => trades.filter((r) => !book || r.book === book);
+  const bookOptions = () => books.map((_, i) => [i, bookLabel(i)]).slice(1);
+  const options = (items, selected) =>
+    items
+      .map(
+        ([id, name]) =>
+          `<option value="${id}" ${id === selected ? "selected" : ""}>${name}</option>`,
+      )
+      .join("");
+  const benchmarkLabel = () => (state.benchmark === "SPYM" ? "S&P 500" : state.benchmark);
+  const refreshLabel = () => t("Refresh demo prices", "อัปเดตราคาจำลอง");
+  function refresh() {
+    if (!state.admin || state.busy) return;
+    state.busy = true;
+    render();
+    setTimeout(() => {
+      for (const asset of assets) {
+        const rate = (Math.random() - 0.5) * 0.015;
+        asset.price = Math.max(0.0001, Number((asset.price * (1 + rate)).toFixed(4)));
+        asset.day = (100 + asset.day) * (1 + rate) - 100;
+      }
+      state.busy = false;
+      state.refreshed = new Date().toLocaleTimeString("en-GB");
+      render();
+      notice(t("Demo prices updated", "อัปเดตราคาจำลองแล้ว"));
+    }, 500);
   }
   const select = (key, label, items, value, leading = "") =>
     `<label class="picker">${leading ? icon(leading, 16) : ""}<select aria-label="${label}" data-select="${key}">${items.map(([id, name]) => `<option value="${id}" ${value === id ? "selected" : ""}>${name}</option>`).join("")}</select>${icon("down", 15)}</label>`;
@@ -172,7 +196,7 @@
     portfolios: t("Portfolios", "จัดการพอร์ต"),
   });
   const identity = (a) =>
-    `<a class="identity" href="#asset/${a.symbol}">${logo(a.symbol)}<span><strong>${a.symbol}</strong><small>${a.name}</small></span></a>`;
+    `<a class="identity" href="#asset/${a.symbol}">${logo(a.symbol)}<span><strong>${a.symbol}</strong><small>${escape(a.name)}</small></span></a>`;
   const badge = (n) =>
     `<span class="badge ${tone(n)}">${icon(n < 0 ? "loss" : "up", 14)}${percent(n)}</span>`;
   const metric = (name, value, color = "") =>
@@ -208,24 +232,59 @@
          "wallet",
        )
  }</div>
- <div class="tools"><span class="flex status">${t("Demo data", "ข้อมูลจำลอง")} · 30 Dec 2026</span>
- ${route === "transactions" && state.admin ? `<button class="outline" data-action="export" aria-label="Export CSV">${icon("export")}<span>Export CSV</span></button>` : ""}
+ <div class="tools"><span class="flex status">${t("Demo data", "ข้อมูลจำลอง")} · ${state.refreshed || today}</span>
+ ${state.admin && !isBooks && route !== "transactions" ? `<button class="outline" data-action="refresh" aria-label="${refreshLabel()}" title="${refreshLabel()}" ${state.busy ? "disabled" : ""}>${icon("reset")}${state.busy ? "…" : ""}</button>` : ""}
+ ${route === "transactions" && state.admin ? `<button class="outline" data-action="export" aria-label="Excel / CSV">${icon("export")}<span>Excel / CSV</span></button>` : ""}
  ${state.admin ? `<button class="primary" data-action="${isBooks ? "bookForm" : "trade"}" aria-label="${action}">${icon("plus", 19)}<span>${action}</span></button>` : `<button data-action="account">${t("Sign in", "เข้าสู่ระบบ")}</button>`}
  </div></div>`;
   }
 
   // Deterministic demo paths. Changing a timeframe slices the same series.
-  const periods = { "1W": 7, "1M": 30, "3M": 91, "6M": 183, "1Y": 365, All: 540 };
+  const historyDays = 1827;
+  const periods = {
+    "1D": 1,
+    "5D": 5,
+    "1W": 7,
+    "1M": 30,
+    "3M": 91,
+    "6M": 183,
+    YTD: Math.max(
+      1,
+      Math.round((Date.parse(today) - Date.parse(today.slice(0, 4) + "-01-01")) / 86400000),
+    ),
+    "1Y": 365,
+    "3Y": 1096,
+    "5Y": 1826,
+    All: historyDays,
+  };
+  const dates = Array.from({ length: historyDays + 1 }, (_, i) => dayAgo(historyDays - i));
+  const quotes = (a) => {
+    const data = series(a.i + 12).map((x) => x * (a.seedPrice ??= a.price));
+    data[data.length - 2] = a.price / (1 + a.day / 100);
+    data[data.length - 1] = a.price;
+    return data;
+  };
+  let cachedHistory;
+  function performanceData() {
+    if (!cachedHistory)
+      cachedHistory = core.history(
+        tradeRows(state.book),
+        assets,
+        find(state.benchmark),
+        dates,
+        quotes,
+      );
+    return cachedHistory;
+  }
   function series(seed, trend = 1) {
     let rand = seed * 73 + 15;
     const sample = () => (rand = (rand * 16807) % 2147483647) / 2147483647 - 0.5;
     let noise = 0;
-    const values = Array.from({ length: 541 }, (_, i) => {
+    const values = Array.from({ length: historyDays + 1 }, (_, i) => {
       noise = noise * 0.92 + sample() * 0.026;
       const x = i + seed * 8;
       return (
-        1 +
-        trend * (i - 540) * 0.00088 +
+        Math.exp(trend * (i - historyDays) * 0.00088) +
         Math.sin(x / 13) * 0.021 +
         Math.sin(x / 5.8) * 0.013 +
         noise
@@ -237,7 +296,7 @@
   const linePath = (points) =>
     points.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
   function spark(a) {
-    const data = series(a.i + 4, Math.sign(a.day) * 3).slice(-42);
+    const data = quotes(a).slice(-42);
     const min = Math.min(...data),
       max = Math.max(...data);
     const path = linePath(data.map((v, i) => [i * 2.1, 27 - ((v - min) / (max - min)) * 23]));
@@ -249,9 +308,9 @@
       cost = sum(rows, "basis"),
       change = sum(rows, "change");
     const valueString = asset ? price(asset) : money(value);
-    const datasets = getSeries(asset, value);
-    const delta = value - datasets.values[0],
-      growth = value ? (100 * delta) / datasets.values[0] : 0;
+    const datasets = getSeries(asset);
+    const delta = value - (datasets.values[0] ?? value),
+      growth = datasets.values[0] ? (100 * delta) / datasets.values[0] : 0;
     const changeLabel = asset
       ? (delta < 0 ? "−" : "+") + price(asset, Math.abs(delta))
       : money(delta, true);
@@ -260,21 +319,56 @@
       ["return", t("Compare", "เปรียบเทียบ")],
     ];
     return `<article class="panel value"><div class="spread value-top">
- <div><div class="flex value-label">${asset ? asset.name : t("Total portfolio value", "มูลค่าพอร์ตรวม")}${asset ? "" : `<button data-action="hide" aria-label="${t("Toggle amounts", "ซ่อนหรือแสดงยอดเงิน")}">${icon(state.hidden ? "closed" : "eye", 17)}</button>`}</div>
+ <div><div class="flex value-label">${asset ? escape(asset.name) : t("Total portfolio value", "มูลค่าพอร์ตรวม")}${asset ? "" : `<button data-action="hide" aria-label="${t("Toggle amounts", "ซ่อนหรือแสดงยอดเงิน")}">${icon(state.hidden ? "closed" : "eye", 17)}</button>`}</div>
  <div class="big">${valueString.replace(/(\.\d{2})$/, "<span>$1</span>")}</div>
- <div class="flex">${badge(growth)} <b class="${tone(delta)}">${changeLabel}</b> <small>${rangeName()}</small></div>
+ <div class="flex">${
+   state.mode === "value"
+     ? `${badge(growth)} <b class="${tone(delta)}">${changeLabel}</b> <small>${rangeName()}</small>`
+     : datasets.relative.length
+       ? `${badge(datasets.relative.at(-1))} <small>${state.benchmark} · ${percent(datasets.index.at(-1))}</small>`
+       : "—"
+ }</div>
  </div><div class="chart-tools">${tabs("mode", modeItems)}
  ${tabs(
    "range",
    Object.keys(periods).map((v) => [v, v]),
    "ranges",
  )}</div></div>
- ${state.mode === "return" ? `<div class="flex legend below"><span class="flex"><i></i>${asset?.symbol || t("Portfolio", "พอร์ต")}</span><span class="flex"><i class="dash"></i>S&P 500</span></div>` : ""}
+ ${
+   state.mode === "return"
+     ? `<div class="flex legend below"><span class="flex"><i></i>${asset?.symbol || t("Portfolio", "พอร์ต")}</span><span class="flex"><i class="dash"></i>${benchmarkLabel()}</span>
+ ${select(
+   "benchmark",
+   t("Benchmark", "ดัชนีเปรียบเทียบ"),
+   assets.map((a) => [a.symbol, a.symbol]),
+   state.benchmark,
+ )}
+ ${
+   asset
+     ? ""
+     : select(
+         "performance",
+         t("Return method", "วิธีคำนวณผลตอบแทน"),
+         [
+           ["twr", "TWR"],
+           ["mwr", t("MWR · annualized", "MWR · ต่อปี")],
+           ["absolute", t("Absolute", "เทียบเงินลงทุน")],
+         ],
+         state.performance,
+       )
+ }</div>`
+     : ""
+ }
  <figure class="graph" tabindex="0" aria-label="${t("Trend, use arrow keys to inspect points", "กราฟแนวโน้ม ใช้ลูกศรเพื่อดูข้อมูล")}"></figure>
  <dl class="metrics">${metric(t("Cost basis", "ต้นทุนรวม"), money(cost))}${metric(t("Unrealized P&L", "กำไรขาดทุนคงค้าง"), money(gain, true), tone(gain))}${metric(t("Today’s gain", "กำไรขาดทุนวันนี้"), money(change, true), tone(change))}</dl></article>`;
   }
   function rangeName() {
     return {
+      "1D": t("today", "วันนี้"),
+      "5D": t("in 5 days", "ใน 5 วัน"),
+      YTD: t("year to date", "ตั้งแต่ต้นปี"),
+      "3Y": t("in 3 years", "ใน 3 ปี"),
+      "5Y": t("in 5 years", "ใน 5 ปี"),
       "1W": t("this week", "ใน 1 สัปดาห์"),
       "1M": t("in 1 month", "ใน 1 เดือน"),
       "3M": t("in 3 months", "ใน 3 เดือน"),
@@ -283,25 +377,48 @@
       All: t("all time", "ทั้งหมด"),
     }[state.range];
   }
-  function getSeries(asset, value) {
+  function getSeries(asset) {
     const n = periods[state.range] + 1;
-    const values = series(asset ? asset.i + 12 : state.book + 1)
-      .slice(-n)
-      .map((v) => v * value);
-    const index = series(19, 0.6).slice(-n);
     const relative = (vs) => vs.map((v) => (vs[0] ? 100 * (v / vs[0] - 1) : 0));
-    return { values, relative: relative(values), index: relative(index) };
+    if (asset) {
+      const values = quotes(asset).slice(-n);
+      return {
+        values,
+        relative: relative(values),
+        index: relative(quotes(find(state.benchmark)).slice(-n)),
+        dates: dates.slice(-n),
+      };
+    }
+    const { timeline } = performanceData();
+    const values = timeline.portfolio.slice(-n).map((p) => p.value);
+    const performance = timeline.performanceSeries[state.performance].filter(
+      (p) => p.date.slice(0, 10) >= dates.at(-n),
+    );
+    const twr = state.performance === "twr";
+    return {
+      values,
+      relative: twr
+        ? relative(performance.map((p) => p.portfolioIndex))
+        : performance.map((p) => p.portfolioReturnPercent),
+      index: twr
+        ? relative(performance.map((p) => p.benchmarkIndex))
+        : performance.map((p) => p.benchmarkReturnPercent),
+      dates: (state.mode === "return" ? performance : timeline.portfolio.slice(-n)).map(
+        (p) => p.date,
+      ),
+    };
   }
   function drawChart() {
     const el = $(".graph");
     if (!el) return;
     const { asset } = current();
-    const { values, relative, index } = getSeries(
-      asset,
-      asset ? asset.price : sum(holdings(), "value"),
-    );
+    const { values, relative, index, dates: labelsAt } = getSeries(asset);
     const comparing = state.mode === "return",
       data = comparing ? relative : values;
+    if (data.length < 2) {
+      el.innerHTML = `<div class="empty">${state.performance === "mwr" && comparing ? t("MWR requires at least 30 days of history", "MWR ต้องมีข้อมูลย้อนหลังอย่างน้อย 30 วัน") : t("Waiting for another price point", "รอข้อมูลราคาเพิ่มอีกวัน")}</div>`;
+      return;
+    }
     const all = comparing ? [...data, ...index] : data;
     const width = el.clientWidth,
       height = el.clientHeight;
@@ -312,7 +429,7 @@
       mag = 10 ** Math.floor(Math.log10(rough));
     const step = mag * [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((v) => v >= rough / mag);
     const low = Math.floor(min / step) * step,
-      high = Math.ceil(max / step) * step || step;
+      high = Math.max(low + step, Math.ceil(max / step) * step);
     const left = width < 500 ? 44 : 60,
       right = width - 9,
       top = 10,
@@ -324,9 +441,9 @@
       new Intl.DateTimeFormat(t("en-GB", "th-TH"), {
         day: long || data.length < 100 ? "numeric" : undefined,
         month: "short",
-        year: long ? "numeric" : undefined,
+        year: long ? "numeric" : data.length > 365 ? "2-digit" : undefined,
         timeZone: "UTC",
-      }).format(new Date(Date.UTC(2026, 11, 30 - data.length + 1 + i)));
+      }).format(new Date(labelsAt[i]));
     const tick = (v) =>
       comparing
         ? num(v, Number.isInteger(v) ? 0 : 1) + "%"
@@ -336,7 +453,7 @@
               notation: "compact",
               maximumFractionDigits: 2,
             }).format(v);
-    const labels = width < 500 ? 3 : 6;
+    const labels = Math.min(data.length - 1, width < 500 ? 3 : 6);
     let grid = "";
     for (let i = 0; i <= Math.round((high - low) / step); i++) {
       const val = low + i * step,
@@ -367,7 +484,7 @@
       group.setAttribute("transform", `translate(${x} 0)`);
       group.setAttribute("visibility", "visible");
       group.querySelector("circle").setAttribute("cy", y);
-      tip.innerHTML = `<small>${date(cursor, true)}</small>${comparing ? percent(data[cursor]) + `<small>S&P 500 · ${percent(index[cursor])}</small>` : asset ? price(asset, data[cursor]) : money(data[cursor])}`;
+      tip.innerHTML = `<small>${date(cursor, true)}</small>${comparing ? percent(data[cursor]) + `<small>${benchmarkLabel()} · ${percent(index[cursor])}</small>` : asset ? price(asset, data[cursor]) : money(data[cursor])}`;
       tip.style.display = "block";
       tip.style.top = Math.max(0, y - tip.offsetHeight - 10) + "px";
       tip.style.left =
@@ -445,17 +562,69 @@
          ["buy", t("Buys", "ซื้อ")],
          ["sell", t("Sells", "ขาย")],
        ]
-     : ["all", "US", "TH", "DR"].map((k) => [k, marketLabel(k)]),
+     : [
+         ...["all", "US", "TH", "DR"].map((k) => [k, marketLabel(k)]),
+         ["gain", t("Gainers", "กำไร")],
+         ["loss", t("Losers", "ขาดทุน")],
+         ["missing", t("No data", "ไม่มีข้อมูล")],
+       ],
    state.filter,
    "filter",
  )}</div>`;
   }
   const matches = (a) =>
     (a.symbol + " " + a.name).toLowerCase().includes(state.query.toLowerCase().trim());
+  function holdingPeriod(a) {
+    const { basis, horizon } = state;
+    const common = {
+      lastPrice: a.price,
+      latestDate: today,
+      fxRateToValuationCurrency: fx(a),
+      timeframe: horizon,
+    };
+    const currency = core.instrument(a).currency;
+    if (basis === "cost" && horizon === "MAX")
+      return { gain: a.gain, pct: a.basis ? (a.gain / a.basis) * 100 : null };
+    if (basis === "price" && horizon === "1D") return { gain: a.change, pct: a.day };
+    const result =
+      basis === "cost"
+        ? core.calculateCostBasisPerformance({
+            ...common,
+            transactions: tradeRows(state.book)
+              .filter((r) => r.symbol === a.symbol)
+              .map((r) => core.asTransaction(r, a)),
+          })
+        : core.calculatePeriodPerformance({
+            ...common,
+            quantity: a.qty,
+            priceCurrency: currency,
+            historicalRows: quotes(a).map((close, i) => ({
+              instrumentId: a.i + 1,
+              priceDate: dates[i],
+              close,
+              currency,
+            })),
+          });
+    return {
+      gain: result.amountInValuationCurrency,
+      pct: result.percent == null ? null : result.percent * 100,
+    };
+  }
   function holdingsTable(rows, preview = false) {
-    const shown = rows.filter(
-      (a) => matches(a) && (state.filter === "all" || a.market === state.filter),
-    );
+    const shown = rows
+      .map((a) => ({
+        ...a,
+        ...(preview ? { pct: a.basis ? (a.gain / a.basis) * 100 : null } : holdingPeriod(a)),
+      }))
+      .filter(
+        (a) =>
+          matches(a) &&
+          (state.filter === "all" ||
+            a.market === state.filter ||
+            (state.filter === "gain" && a.gain > 0) ||
+            (state.filter === "loss" && a.gain < 0) ||
+            (state.filter === "missing" && a.gain == null)),
+      );
     const { sort, direction } = state;
     const sorted = shown.sort(
       (a, b) =>
@@ -467,47 +636,156 @@
     return `<section class="panel table-panel"><div class="table-head spread"><div class="flex"><h2>${preview ? t("Top holdings", "สินทรัพย์ที่ถืออยู่") : t("Positions", "รายการสินทรัพย์")}</h2><span class="count">${rows.length}</span></div>
  ${preview ? `<a href="#holdings">${t("View all", "ดูทั้งหมด")}${icon("arrow", 16)}</a>` : tools(false)}</div>
  ${
+   preview
+     ? ""
+     : `<div class="toolbar">${tabs("basis", [
+         ["cost", t("Cost basis", "เทียบต้นทุน")],
+         ["price", t("Price change", "เทียบราคา")],
+       ])}${tabs(
+         "horizon",
+         ["1D", "1W", "1M", "YTD", "1Y", "3Y", "5Y", "MAX"].map((k) => [k, k]),
+         "ranges",
+       )}</div>`
+ }
+ ${
    list.length
      ? `<table><thead><tr>${col(t("Asset", "สินทรัพย์"), "symbol")}${col(t("Price", "ราคาล่าสุด"), "price", "mobile-hide")}${col(t("Day", "วันนี้"), "day", "mobile-hide")}<th class="optional">${t("Trend · 1M", "แนวโน้ม 1 เดือน")}</th>${col(t("Quantity", "จำนวน"), "qty", "mobile-hide")}${col(t("Market value", "มูลค่า"), "value")}${col(t("Total gain", "กำไรขาดทุน"), "gain")}</tr></thead>
- <tbody>${list.map((a) => `<tr data-link="asset/${a.symbol}"><td>${identity(a)}</td><td class="mobile-hide">${price(a)}</td><td class="mobile-hide ${tone(a.day)}">${percent(a.day)}</td><td class="optional">${spark(a)}</td><td class="mobile-hide">${state.hidden ? "•••" : num(a.qty, Number.isInteger(a.qty) ? 0 : 2)}</td><td><b>${money(a.value)}</b></td><td class="${tone(a.gain)}">${money(a.gain, true)}<small class="${tone(a.gain)}">${percent((a.gain / a.basis) * 100)}</small></td></tr>`).join("")}</tbody></table>`
+ <tbody>${list.map((a) => `<tr data-link="asset/${a.symbol}"><td>${identity(a)}</td><td class="mobile-hide">${price(a)}</td><td class="mobile-hide ${tone(a.day)}">${percent(a.day)}</td><td class="optional">${spark(a)}</td><td class="mobile-hide">${quantity(a.qty)}</td><td><b>${money(a.value)}</b></td><td class="${tone(a.gain)}">${a.gain == null ? "—" : money(a.gain, true)}<small class="${tone(a.gain)}">${a.pct == null ? "" : percent(a.pct)}</small></td></tr>`).join("")}</tbody></table>`
      : empty()
  }</section>`;
   }
   function filteredTrades(asset) {
-    return trades
-      .filter(
-        (r) =>
-          (!state.book || r.book === state.book) &&
-          (asset
-            ? r.symbol === asset.symbol
-            : matches(find(r.symbol)) && (state.filter === "all" || state.filter === r.side)),
-      )
+    const scoped = tradeRows(state.book).filter((r) =>
+      asset
+        ? r.symbol === asset.symbol
+        : (state.broker === "all" || state.broker === r.broker) &&
+          (!state.from || r.date >= state.from) &&
+          (!state.to || r.date <= state.to) &&
+          (state.filter === "all" || state.filter === r.side),
+    );
+    const lookup = new Map(assets.map((a) => [a.symbol, a]));
+    return core
+      .getVisibleTransactions({
+        searchQuery: asset ? "" : state.query,
+        sort: state.txSort,
+        transactions: scoped.map((r) => ({
+          ...core.asTransaction(r, lookup.get(r.symbol)),
+          portfolioName: books[r.book],
+          row: r,
+        })),
+      })
+      .map((item) => item.row);
+  }
+  function summaries() {
+    const all = positions(),
+      fees = sum(all, "fees"),
+      realized = sum(all, "realized");
+    const invested = tradeRows(state.book).reduce(
+      (v, r) => v + fx(find(r.symbol)) * ((r.side === "sell" ? -1 : 1) * r.qty * r.price + r.fee),
+      0,
+    );
+    return `<dl class="panel metrics totals">${metric(t("Net invested", "เงินลงทุนสุทธิ"), money(invested))}${metric(t("Realized P&L", "กำไรขาดทุนที่รับรู้"), money(realized, true), tone(realized))}${metric(t("Total fees", "ค่าธรรมเนียมรวม"), money(fees))}</dl>`;
+  }
+  function marketPanel() {
+    const { monthly } = performanceData();
+    const ret = (n) => (n == null ? "—" : `<span class="${tone(n)}">${percent(n)}</span>`);
+    return `<section class="panel pad below"><div class="spread"><h2>${t("Market benchmarks", "เทียบตลาด")}</h2>${select(
+      "benchmark",
+      t("Monthly benchmark", "เทียบรายเดือน"),
+      assets.map((a) => [a.symbol, a.symbol]),
+      state.benchmark,
+    )}</div>
+    <div class="watch">${["SPYM", "QQQ", "TDEX", "NVDA", "GOOGL"]
+      .map((s) => {
+        const a = find(s);
+        return `<button data-action="watch" data-value="${s}" aria-pressed="${state.benchmark === s}"><b>${s}</b><span>${price(a)}</span>${ret(a.day)}</button>`;
+      })
+      .join("")}</div>
+    <details><summary>${t("Monthly returns", "ผลตอบแทนรายเดือน")} · ${state.benchmark}</summary>
+    <table class="monthly"><thead><tr><th>${t("Month", "เดือน")}</th><th>${t("Portfolio", "พอร์ต")}</th><th>${state.benchmark}</th><th>${t("Excess", "ส่วนต่าง")}</th></tr></thead>
+    <tbody>${monthly
+      .slice()
       .reverse()
-      .sort((a, b) => b.date.localeCompare(a.date));
+      .map(
+        ({ month, portfolio, index }) =>
+          `<tr><td>${month}</td><td>${ret(portfolio)}</td><td>${ret(index)}</td><td>${ret(portfolio == null || index == null ? null : portfolio - index)}</td></tr>`,
+      )
+      .join("")}</tbody></table></details></section>`;
+  }
+  function lots(asset) {
+    const rows = core.buildOpenHoldingLots({
+      fxRateToValuationCurrency: fx(asset),
+      lastPrice: asset.price,
+      transactions: tradeRows(state.book)
+        .filter((r) => r.symbol === asset.symbol)
+        .map((r) => ({ ...core.asTransaction(r, asset), portfolioName: books[r.book] })),
+    });
+    if (!rows.length) return "";
+    return `<section class="panel pad below"><details><summary>${t("Open lots", "ล็อตที่ถืออยู่")} · ${rows.length}</summary><div class="table-scroll"><table><thead><tr>
+    <th>${t("Date", "วันที่")}</th><th>${t("Book", "พอร์ต")}</th><th>${t("Units left", "จำนวนคงเหลือ")}</th><th>${t("Cost", "ต้นทุน")}</th><th>${t("P&L", "กำไรขาดทุน")}</th></tr></thead>
+    <tbody>${rows.map((row) => `<tr><td>${row.tradeDate}</td><td>${bookLabel(row.portfolioId)}</td><td>${quantity(row.remainingQuantity)}</td><td>${money(row.costBasisInValuationCurrency)}</td><td class="${tone(row.totalGain)}">${money(row.totalGainInValuationCurrency, true)}</td></tr>`).join("")}</tbody></table></div></details></section>`;
   }
   function ledger(asset) {
     const rows = filteredTrades(asset);
-    return `<section class="panel table-panel"><div class="table-head spread"><div class="flex"><h2>${t("Trade history", "ประวัติซื้อขาย")}</h2><span class="count">${rows.length}</span></div>${asset ? "" : tools(true)}</div>
+    const keys = [
+      ["instrument", t("Asset", "สินทรัพย์")],
+      ["tradeDate", t("Date", "วันที่")],
+      ["side", t("Type", "ประเภท")],
+      ["portfolio", t("Portfolio", "พอร์ต")],
+      ["broker", t("Broker", "โบรกเกอร์")],
+      ["quantity", t("Quantity", "จำนวน")],
+      ["price", t("Price", "ราคา")],
+      ["fee", t("Fees", "ค่าธรรมเนียม")],
+      ["netAmount", t("Net", "สุทธิ")],
+    ];
+    const headers = keys
+      .map(
+        ([key, label]) =>
+          `<th><button data-action="txSort" data-value="${key}">${label}${icon(key === state.txSort.key ? state.txSort.direction : "sort", 12)}</button></th>`,
+      )
+      .join("");
+    const filters = asset
+      ? ""
+      : `<div class="toolbar">${select(
+          "broker",
+          t("Broker", "โบรกเกอร์"),
+          [
+            ["all", t("All brokers", "ทุกโบรกเกอร์")],
+            ["Dime", "Dime"],
+            ["Webull", "Webull"],
+          ],
+          state.broker,
+        )}
+    <label>${t("From", "ตั้งแต่")} <input type="date" data-select="from" value="${state.from}" max="${state.to || today}"></label>
+    <label>${t("To", "ถึง")} <input type="date" data-select="to" value="${state.to}" min="${state.from}" max="${today}"></label>
+    <button data-action="clearFilters">${t("Clear", "ล้างตัวกรอง")}</button></div>`;
+    return `<section class="panel table-panel"><div class="table-head spread"><div class="flex"><h2>${t("Trade history", "ประวัติซื้อขาย")}</h2><span class="count">${rows.length}</span></div>${asset ? "" : tools(true)}</div>${filters}<div class="table-scroll">
  ${
    rows.length
-     ? `<table class="ledger"><thead><tr><th>${t("Asset", "สินทรัพย์")}</th><th class="mobile-hide">${t("Date", "วันที่")}</th><th>${t("Type", "ประเภท")}</th><th class="mobile-hide">${t("Portfolio", "พอร์ต")}</th><th class="optional">${t("Broker", "โบรกเกอร์")}</th><th class="mobile-hide">${t("Quantity", "จำนวน")}</th><th class="mobile-hide">${t("Price", "ราคา")}</th><th>${t("Value", "มูลค่า")}</th></tr></thead>
+     ? `<table class="ledger"><thead><tr>${headers}${state.admin ? `<th>${t("Manage", "จัดการ")}</th>` : ""}</tr></thead>
  <tbody>${rows
    .map((r) => {
      const a = find(r.symbol);
-     return `<tr data-link="asset/${a.symbol}"><td>${identity(a)}</td><td class="mobile-hide">${r.date}</td><td><span class="badge ${r.side === "sell" ? "negative" : ""}">${r.side === "buy" ? t("Buy", "ซื้อ") : t("Sell", "ขาย")}</span></td><td class="mobile-hide">${bookLabel(r.book)}</td><td class="optional">${r.broker}</td><td class="mobile-hide">${state.hidden ? "•••" : num(r.qty)}</td><td class="mobile-hide">${price(a, r.price)}</td><td>${money(r.qty * r.price * fx(a))}</td></tr>`;
+     return `<tr data-link="asset/${a.symbol}"><td>${identity(a)}${r.notes ? `<small class="notes">${escape(r.notes)}</small>` : ""}</td><td class="date">${r.date}</td><td><span class="badge ${r.side === "sell" ? "negative" : ""}">${r.side === "buy" ? t("Buy", "ซื้อ") : t("Sell", "ขาย")}</span></td><td >${bookLabel(r.book)}</td><td >${r.broker}</td><td >${quantity(r.qty)}</td><td >${price(a, r.price)}</td><td>${state.hidden ? "•••" : price(a, r.fee)}</td><td>${money((r.qty * r.price + (r.side === "buy" ? r.fee : -r.fee)) * fx(a))}</td>
+ ${state.admin ? `<td><button data-action="trade" data-value="${r.id}" aria-label="${t("Edit", "แก้ไข")} ${a.symbol}">${icon("edit", 16)}</button></td>` : ""}</tr>`;
    })
    .join("")}</tbody></table>`
      : empty()
- }</section>`;
+ }</div></section>`;
   }
   function summary(rows, asset) {
+    const info = core.underlying(asset);
+    const underlying = info ? find(info.underlyingSymbol) : null;
+    const stats = positions().find((a) => a.symbol === asset.symbol);
+    const implied = underlying ? (underlying.price * fx(underlying)) / info.drRatio : null;
+    const premium = implied ? (asset.price / implied - 1) * 100 : null;
     const holding = rows[0],
       cost = sum(rows, "basis"),
       value = sum(rows, "value");
     return `<section class="panel pad summary"><div class="flex">${logo(asset.symbol)}<h2>${t("Your position", "สถานะการถือครอง")}</h2></div><dl>
  ${[
    [t("Market", "ตลาด"), marketLabel(asset.market)],
-   [t("Shares", "จำนวนหุ้น"), state.hidden ? "•••" : num(holding?.qty || 0)],
+   [t("Shares", "จำนวนหุ้น"), quantity(holding?.qty || 0)],
    [
      t("Average price", "ราคาเฉลี่ย"),
      holding && !state.hidden ? price(asset, cost / holding.qty / fx(asset)) : "—",
@@ -516,7 +794,10 @@
    .map(([l, v]) => metric(l, v))
    .join("")}
  ${metric(t("Market value", "มูลค่าตลาด"), money(value))}${metric(t("Return", "ผลตอบแทน"), cost ? percent((value / cost - 1) * 100) : "—", tone(value - cost))}
- ${asset.market === "DR" ? metric(t("Underlying", "หุ้นอ้างอิง"), "AAPL") + metric(t("DR per share", "จำนวน DR ต่อหุ้น"), "1,000") + metric(t("Implied price", "มูลค่าตามหุ้นอ้างอิง"), price(asset, (find("AAPL").price * fx(find("AAPL"))) / 1000)) : ""}</dl>
+ ${metric(t("Realized P&L", "กำไรขาดทุนที่รับรู้"), money(stats?.realized || 0, true))}
+ ${metric(t("Fees", "ค่าธรรมเนียม"), money(stats?.fees || 0))}
+ ${info ? metric(t("Underlying", "หุ้นอ้างอิง"), info.underlyingSymbol) + metric(t("DR per share", "จำนวน DR ต่อหุ้น"), num(info.drRatio, 0)) : ""}
+ ${underlying ? metric(t("Underlying price", "ราคาหุ้นอ้างอิง"), price(underlying)) + metric("USD / THB", num(fx(underlying))) + metric(t("Implied price", "มูลค่าตามหุ้นอ้างอิง"), price(asset, implied)) + metric(t("Premium / discount", "ส่วนเกิน / ส่วนลด"), percent(premium)) : ""}</dl>
  </section>`;
   }
   function portfolios() {
@@ -528,6 +809,9 @@
           value = sum(rows, "value");
         return `<section class="panel pad"><div class="spread"><h2>${bookLabel(id)}</h2>${state.admin ? `<button class="icon" data-action="bookForm" data-value="${id}" aria-label="${t("Rename", "เปลี่ยนชื่อ")}">${icon("edit")}</button>` : ""}</div><div><small>${rows.length} ${t("assets", "สินทรัพย์")}</small><div class="book-total">${money(value)}</div></div>
  <div class="stack">${rows.map((a, n) => `<i style="--tone:${palette[n % palette.length]};width:${(a.value / value) * 100}%" title="${a.symbol}"></i>`).join("")}</div>
+ <div class="spread">
+ ${state.defaultBook === id ? `<b class="positive">${t("Default", "พอร์ตหลัก")}</b>` : state.admin ? `<button data-action="defaultBook" data-value="${id}">${t("Set default", "ตั้งเป็นพอร์ตหลัก")}</button>` : ""}
+ ${state.admin && books.length > 2 ? `<button class="negative" data-action="removeBook" data-value="${id}">${t("Delete portfolio", "ลบพอร์ต")}</button>` : ""}</div>
  <button class="outline" data-action="openBook" data-value="${id}">${t("Open portfolio", "ดูพอร์ต")} ${icon("arrow", 16)}</button></section>`;
       })
       .join("")}</div>`;
@@ -538,6 +822,7 @@
     return { route: asset ? "asset" : Object.hasOwn(navItems(), page) ? page : "overview", asset };
   }
   function render() {
+    cachedHistory = null;
     document.documentElement.lang = t("en", "th");
     document.documentElement.classList.toggle("dark", state.dark);
     const { route, asset } = current();
@@ -549,12 +834,12 @@
       : "";
     let content;
     if (route === "portfolios") content = portfolios();
-    else if (route === "transactions") content = ledger();
-    else if (route === "holdings") content = holdingsTable(rows);
+    else if (route === "transactions") content = summaries() + ledger();
+    else if (route === "holdings") content = summaries() + holdingsTable(rows);
     else if (asset)
-      content = `<div class="grid">${chartPanel(selected, asset)}${summary(selected, asset)}</div>${ledger(asset)}`;
+      content = `<div class="grid">${chartPanel(selected, asset)}${summary(selected, asset)}</div>${lots(asset)}${ledger(asset)}`;
     else
-      content = `<div class="grid">${rows.length ? chartPanel(rows) : `<div class="panel empty">${t("Add a trade to start tracking this portfolio", "เพิ่มธุรกรรมแรกเพื่อเริ่มติดตามพอร์ตนี้")}</div>`}${allocation(rows)}</div>${holdingsTable(rows, true)}`;
+      content = `<div class="grid">${rows.length ? chartPanel(rows) : `<div class="panel empty">${t("Add a trade to start tracking this portfolio", "เพิ่มธุรกรรมแรกเพื่อเริ่มติดตามพอร์ตนี้")}</div>`}${allocation(rows)}</div>${summaries()}${holdingsTable(rows, true)}${tradeRows(state.book).length ? marketPanel() : ""}`;
     main.innerHTML =
       back +
       title(route, asset) +
@@ -575,76 +860,190 @@
   function bookForm(id) {
     modal(
       id ? t("Rename portfolio", "เปลี่ยนชื่อพอร์ต") : t("New portfolio", "สร้างพอร์ต"),
-      `<form><label>${t("Portfolio name", "ชื่อพอร์ต")}<input name="title" value="${id ? bookLabel(id) : ""}" maxlength="32" required pattern=".*\\S.*" autofocus></label><button class="primary">${t("Save", "บันทึก")}</button></form>`,
+      `<form><label>${t("Portfolio name", "ชื่อพอร์ต")}<input name="title" value="${id ? bookLabel(id) : ""}" maxlength="80" required pattern=".*\\S.*" autofocus></label><button class="primary">${t("Save", "บันทึก")}</button></form>`,
     );
     dialog.querySelector("form").onsubmit = (e) => {
       e.preventDefault();
-      books[id || books.length] = new FormData(e.target).get("title").trim();
+      const title = new FormData(e.target).get("title").trim();
+      if (books.some((b, i) => i !== id && b.toLowerCase() === title.toLowerCase())) {
+        const field = e.target.elements.namedItem("title");
+        field.setCustomValidity(t("Name already in use", "ชื่อพอร์ตซ้ำ"));
+        field.reportValidity();
+        field.oninput = () => field.setCustomValidity("");
+        return;
+      }
+      books[id || books.length] = title;
       dialog.close();
       render();
       notice(t("Portfolio saved in this tab", "บันทึกพอร์ตในแท็บนี้แล้ว"));
     };
   }
-  function trade() {
-    const asset = current().asset || holdings()[0] || assets[0];
-    const options = (items, selected) =>
-      items
-        .map(
-          ([id, name]) =>
-            `<option value="${id}" ${id === selected ? "selected" : ""}>${name}</option>`,
-        )
-        .join("");
+  function removeBook(id) {
+    if (!state.admin || books.length <= 2) return;
     modal(
-      t("Add transaction", "เพิ่มธุรกรรม"),
-      `<form><div class="pair"><label>${t("Portfolio", "พอร์ต")}<select name="book">${options(
-        books.slice(1).map((_, i) => [i + 1, bookLabel(i + 1)]),
-        state.book || asset.book,
-      )}</select></label><label>${t("Broker", "โบรกเกอร์")}<select name="broker"><option>Dime</option><option>Webull</option></select></label></div>
- <div class="pair"><label>${t("Side", "ประเภท")}<select name="side"><option value="buy">${t("Buy", "ซื้อ")}</option><option value="sell">${t("Sell", "ขาย")}</option></select></label><label>${t("Symbol", "หลักทรัพย์")}<select name="symbol">${options(
-   assets.map((a) => [a.symbol, a.symbol]),
-   asset.symbol,
- )}</select></label></div>
- <div class="pair"><label>${t("Quantity", "จำนวน")}<input type="number" name="qty" required min="0.01" max="10000000" step="0.01" value="1"></label><label>${t("Price", "ราคา")}<input name="price" type="number" min="0.01" max="10000000" step="0.01" required value="${asset.price}"></label></div>
- <div class="spread"><span id="currency"></span><b id="total"></b></div><small>${t("Demo only. Reload to clear changes.", "จำลองการซื้อขายในแท็บนี้เท่านั้น รีโหลดเพื่อล้างรายการ")}</small>
- <button class="primary">${t("Save transaction", "บันทึกรายการ")}</button></form>`,
+      t("Delete portfolio", "ลบพอร์ต"),
+      `<form><label>${t("Type the name to delete this portfolio and its trades", "พิมพ์ชื่อเพื่อยืนยันการลบพอร์ตและธุรกรรมทั้งหมด")} · ${bookLabel(id)}<input name="confirm" required autocomplete="off"></label><button class="primary">${t("Confirm deletion", "ยืนยันการลบ")}</button></form>`,
+    );
+    const form = dialog.querySelector("form");
+    form.oninput = () =>
+      form.elements.confirm.setCustomValidity(
+        form.elements.confirm.value.trim() === books[id]
+          ? ""
+          : t("Name does not match", "ชื่อไม่ตรงกัน"),
+      );
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (form.elements.confirm.value.trim() !== books[id]) return;
+      books.splice(id, 1);
+      for (let i = trades.length - 1; i >= 0; i--) {
+        if (trades[i].book === id) trades.splice(i, 1);
+        else if (trades[i].book > id) trades[i].book--;
+      }
+      const adjust = (b) => (b === id ? 1 : b > id ? b - 1 : b);
+      state.defaultBook = adjust(state.defaultBook);
+      state.book = state.book === id ? state.defaultBook : adjust(state.book);
+      dialog.close();
+      render();
+    };
+  }
+  function clearFilters() {
+    state.filter = state.broker = "all";
+    state.from = state.to = state.query = "";
+  }
+  function validationMessage(error) {
+    if (error.name === "InsufficientQuantityError")
+      return t(
+        "Not enough shares in this portfolio on the trade date",
+        "จำนวนหุ้นในพอร์ตไม่พอขายตามลำดับวันที่",
+      );
+    return error.issues?.[0]?.message || error.message;
+  }
+  function removeTrade(id) {
+    const row = trades.find((r) => r.id === id);
+    modal(
+      t("Delete transaction", "ลบธุรกรรม"),
+      `<form><p>${bookLabel(row.book)} · ${row.date} · ${row.symbol} × ${quantity(row.qty)}</p><p role="alert" class="negative"></p><button class="primary">${t("Confirm deletion", "ยืนยันการลบ")}</button></form>`,
+    );
+    dialog.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      try {
+        core.positions(
+          trades.filter((r) => r.id !== id),
+          assets,
+        );
+      } catch (error) {
+        dialog.querySelector("[role=alert]").textContent = validationMessage(error);
+        return;
+      }
+      trades.splice(trades.indexOf(row), 1);
+      dialog.close();
+      render();
+      notice(t("Transaction deleted", "ลบธุรกรรมแล้ว"));
+    };
+  }
+  function trade(id) {
+    const existing = trades.find((r) => r.id === id);
+    const asset = existing ? find(existing.symbol) : current().asset || holdings()[0] || assets[0];
+    modal(
+      existing ? t("Edit transaction", "แก้ไขธุรกรรม") : t("Add transaction", "เพิ่มธุรกรรม"),
+      `<form class="trade-form"><div class="pair"><label>${t("Portfolio", "พอร์ต")}<select name="book">${options(bookOptions(), existing?.book || state.book || state.defaultBook)}</select></label>
+      <label>${t("Trade date", "วันที่ซื้อขาย")}<input type="date" required name="date" max="${today}" value="${existing?.date || today}"></label></div>
+      <div class="pair"><label>${t("Side", "ประเภท")}<select name="side">${options(
+        [
+          ["buy", t("Buy", "ซื้อ")],
+          ["sell", t("Sell", "ขาย")],
+        ],
+        existing?.side || "buy",
+      )}</select></label>
+      <label>${t("Broker", "โบรกเกอร์")}<select name="broker">${options(
+        [
+          ["Dime", "Dime"],
+          ["Webull", "Webull"],
+        ],
+        existing?.broker || "Dime",
+      )}</select></label></div>
+      <label>${t("Search or add a symbol", "ค้นหาหรือเพิ่มหลักทรัพย์")}<input name="symbol" required maxlength="24" list="symbols" value="${asset.symbol}" autocomplete="off" spellcheck="false"></label>
+      <datalist id="symbols">${assets.map((a) => `<option value="${a.symbol}">${escape(a.name)}</option>`).join("")}</datalist>
+      <fieldset hidden id="new-asset"><legend>${t("New instrument", "เพิ่มหลักทรัพย์ใหม่")}</legend>
+      <label>${t("Display name", "ชื่อหลักทรัพย์")}<input name="displayName" maxlength="120"></label>
+      <div class="pair"><label>${t("Market", "ตลาด")}<select name="market"><option value="US">US · USD</option><option value="TH">TH · THB</option></select></label>
+      <label>${t("Instrument type", "ชนิดสินทรัพย์")}<select name="instrumentType"><option>EQUITY</option><option>ETF</option><option>FUND</option><option>DR</option></select></label></div>
+      <label>${t("Provider symbol (optional)", "รหัสผู้ให้บริการ (ถ้ามี)")}<input name="providerSymbol" maxlength="50"></label></fieldset>
+      <div class="pair"><label>${t("Quantity", "จำนวน")}<input type="number" name="qty" required min="0.000001" step="0.000001" value="${existing?.qty ?? 1}"></label><label>${t("Price", "ราคา")}<input name="price" type="number" min="0.0001" step="0.0001" required value="${existing?.price ?? asset.price}"></label></div>
+      <div class="pair"><label>${t("Fees", "ค่าธรรมเนียม")}<input type="number" name="fee" required min="0" step="0.01" value="${existing?.fee ?? 0}"></label><label>${t("Notes", "หมายเหตุ")}<input name="notes" maxlength="500" value="${escape(existing?.notes ?? "")}"></label></div>
+      <div class="spread"><span id="currency"></span><b id="total"></b></div>
+      <small>${t("Demo only. Reload to clear changes.", "จำลองในแท็บนี้เท่านั้น รีโหลดเพื่อล้างรายการ")}</small>
+      <div class="spread">${existing ? `<button type="button" class="negative" data-action="removeTrade" data-value="${id}">${t("Delete transaction", "ลบธุรกรรม")}</button>` : ""}<button class="primary">${t("Save transaction", "บันทึกรายการ")}</button></div></form>`,
     );
     const form = dialog.querySelector("form"),
       fields = form.elements;
-    function update() {
-      const a = find(fields.symbol.value);
-      const available =
-        holdings(Number(fields.book.value)).find((r) => r.symbol === a.symbol)?.qty || 0;
-      fields.qty.setCustomValidity(
-        fields.side.value === "sell" && fields.qty.valueAsNumber > available
-          ? t("Not enough shares in this portfolio", "จำนวนหุ้นในพอร์ตนี้ไม่พอขาย")
-          : "",
-      );
-      $("#currency").textContent = price(a, Number(fields.price.value)) + " × " + fields.qty.value;
-      $("#total").textContent = money(
-        fx(a) * Number(fields.qty.value) * Number(fields.price.value),
-      );
+    let candidate;
+    fields.symbol.onfocus = () => fields.symbol.select();
+    function update(event) {
+      candidate = null;
+      fields.qty.setCustomValidity("");
+      fields.symbol.setCustomValidity("");
+      const raw = Object.fromEntries(new FormData(form));
+      raw.symbol = raw.symbol.trim().toUpperCase();
+      const a = find(raw.symbol);
+      $("#new-asset").hidden = !!a || !raw.symbol;
+      if (event?.target === fields.symbol && a) fields.price.value = raw.price = a.price;
+      const gross =
+        Number(raw.qty) * Number(raw.price) + (raw.side === "sell" ? -1 : 1) * Number(raw.fee);
+      const market = a?.market || raw.market;
+      $("#currency").textContent =
+        t("Net", "สุทธิ") +
+        " · " +
+        (market === "US" ? "USD" : "THB") +
+        " " +
+        (state.hidden ? "•••" : num(gross));
+      $("#total").textContent = money(fx({ market }) * gross);
+      try {
+        const next =
+          a ??
+          core.newAsset(
+            {
+              symbol: raw.symbol,
+              displayName: raw.displayName.trim() || raw.symbol,
+              market: raw.market,
+              instrumentType: raw.instrumentType,
+              currency: raw.market === "US" ? "USD" : "THB",
+              providerSymbol: raw.providerSymbol,
+            },
+            Number(raw.price),
+            assets.length,
+          );
+        if (
+          !a &&
+          assets.some((item) => core.instrument(item).providerSymbol === next.providerSymbol)
+        )
+          throw new Error(t("Provider symbol already in use", "รหัสผู้ให้บริการซ้ำ"));
+        const row = core.parseTrade({ ...raw, id: existing?.id ?? nextId }, next);
+        core.positions([...trades.filter((r) => r.id !== id), row], a ? assets : [...assets, next]);
+        candidate = { row, added: a ? null : next };
+      } catch (error) {
+        const field = error.name === "InsufficientQuantityError" || a ? fields.qty : fields.symbol;
+        field.setCustomValidity(validationMessage(error));
+      }
     }
-    form.oninput = (e) => {
-      if (e.target === fields.symbol) fields.price.value = find(fields.symbol.value).price;
-      update();
-    };
+    form.oninput = update;
     update();
     form.onsubmit = (e) => {
       e.preventDefault();
-      const row = Object.fromEntries(new FormData(form));
-      trades.push({
-        ...row,
-        qty: Number(row.qty),
-        book: Number(row.book),
-        price: Number(row.price),
-        date: "2026-12-30",
-      });
-      if (state.book) state.book = Number(row.book);
-      state.query = "";
-      state.filter = "all";
+      update();
+      if (!candidate || !form.reportValidity()) return;
+      const { row, added } = candidate;
+      if (added) assets.push(added);
+      if (existing) trades[trades.indexOf(existing)] = row;
+      else {
+        trades.push(row);
+        nextId++;
+      }
+      if (state.book) state.book = row.book;
+      clearFilters();
       dialog.close();
       render();
-      notice(t("Added to the demo ledger", "เพิ่มธุรกรรมจำลองแล้ว"));
+      notice(t("Demo transaction saved", "บันทึกธุรกรรมจำลองแล้ว"));
     };
   }
   function account() {
@@ -654,6 +1053,138 @@
  <button data-action="hide">${icon(state.hidden ? "closed" : "eye")}${state.hidden ? t("Show balances", "แสดงยอดเงิน") : t("Hide balances", "ซ่อนยอดเงิน")}</button>
  <button data-action="role">${icon("transactions")}${state.admin ? t("Switch to viewer", "สลับเป็นผู้ชม") : t("Sign in as demo admin", "เข้าด้วยบัญชีทดลอง")}</button></div>`,
     );
+  }
+  let excelReady;
+  function loadExcel() {
+    if (!excelReady)
+      excelReady = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "./test/generated/excel.js";
+        script.onload = () => resolve(window.DemoExcel);
+        script.onerror = () => {
+          excelReady = null;
+          reject(new Error(t("Excel could not load", "โหลดเครื่องมือ Excel ไม่สำเร็จ")));
+        };
+        document.head.append(script);
+      });
+    return excelReady;
+  }
+  function download(file, name) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  }
+  function excelDialog() {
+    modal(
+      "Excel / CSV",
+      `<form>
+    <label>${t("Portfolio for Excel", "พอร์ตสำหรับ Excel")}<select name="book">${options(bookOptions(), state.book || state.defaultBook)}</select></label>
+    <div class="pair"><button type="button" class="outline" id="template">${t("Template", "ดาวน์โหลดแม่แบบ")}</button><button type="button" class="outline" id="xlsx">${t("Export Excel", "ส่งออก Excel")}</button></div>
+    <label>${t("Import .xlsx · up to 5 MB", "นำเข้า .xlsx · สูงสุด 5 MB")}<input type="file" required name="file" accept=".xlsx"></label>
+    <small>${t("Demo data only. Parsing stays in this tab. Use symbols instead of IDs from other databases.", "ใช้ไฟล์ทดลองเท่านั้น อ่านไฟล์ในแท็บนี้ หากไฟล์มาจากฐานอื่นให้ล้าง Instrument ID แล้วใช้ Symbol")}</small>
+    <p role="alert" class="negative"></p>
+    <button class="primary">${t("Preview import", "ตรวจสอบก่อนนำเข้า")}</button>
+    <button type="button" id="csv">${t("Export filtered CSV", "ส่งออก CSV ตามตัวกรอง")}</button></form>`,
+    );
+    const form = dialog.querySelector("form"),
+      book = () => Number(form.elements.book.value);
+    const rows = (id) => tradeRows(id).map((row) => core.asTransaction(row, find(row.symbol)));
+    const run = async (task) => {
+      const id = book();
+      const controls = [...form.elements];
+      controls.forEach((el) => (el.disabled = true));
+      form.querySelector("[role=alert]").textContent = "";
+      try {
+        const excel = await loadExcel();
+        if (form.isConnected && dialog.open) await task(excel, id);
+      } catch (error) {
+        form.querySelector("[role=alert]").textContent = validationMessage(error);
+      } finally {
+        controls.forEach((el) => (el.disabled = false));
+      }
+    };
+    $("#csv").onclick = exportCSV;
+    for (const name of ["template", "xlsx"]) {
+      $("#" + name).onclick = () =>
+        run(async (excel, id) => {
+          const data = await excel.buildWorkbookBytes(name === "template" ? [] : rows(id));
+          download(
+            new Blob([data], {
+              type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            }),
+            "PortfolioTrack-" + (name === "template" ? "template" : "demo") + ".xlsx",
+          );
+        });
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const file = form.elements.file.files[0];
+      run(async (excel, id) => {
+        if (!file || file.size > 5 * 1024 * 1024)
+          throw new Error(t("Choose a file up to 5 MB", "เลือกไฟล์ไม่เกิน 5 MB"));
+        const parsed = await excel.parseTransactionExcelWorkbook(await file.arrayBuffer());
+        if (!parsed.rows.length) throw new Error(t("No trades found", "ไม่พบธุรกรรมในไฟล์"));
+        for (const { values } of parsed.rows) {
+          if (!values.instrumentId || !values.symbol) continue;
+          const target = assets[Number(values.instrumentId) - 1];
+          if (target?.symbol !== String(values.symbol).trim().toUpperCase())
+            throw new Error(
+              t(
+                "Instrument ID and Symbol disagree. Clear foreign IDs before importing.",
+                "Instrument ID ไม่ตรงกับ Symbol กรุณาล้างรหัสจากฐานอื่นก่อนนำเข้า",
+              ),
+            );
+        }
+        const result = await excel.evaluateRows(parsed.rows, async () => ({
+          instruments: assets.map(core.instrument),
+          transactions: rows(id),
+        }));
+        if (!form.isConnected || !dialog.open) return;
+        const { counts } = result;
+        dialog.close();
+        modal(
+          t("Preview import", "ตรวจสอบก่อนนำเข้า"),
+          `<form><b>${bookLabel(id)}</b>
+        <div class="spread"><span class="positive">${t("Ready", "พร้อม")} ${counts.readyRows}</span><span>${t("Duplicates", "ซ้ำ")} ${counts.skippedRows}</span><span class="negative">${t("Errors", "ผิดพลาด")} ${counts.errorRows}</span></div>
+        <div class="preview">${result.rows.map((row) => `<div class="${row.status === "error" ? "negative" : ""}"><b>#${row.rowNumber} · ${escape(row.symbol || "—")} · ${escape(row.side || "—")} ${escape(row.quantity ?? "")}</b><small>${escape(row.message)}</small></div>`).join("")}</div>
+        <p role="alert" class="negative"></p>
+        <button class="primary" ${counts.errorRows || !counts.readyRows ? "disabled" : ""}>${t("Confirm import", "ยืนยันนำเข้า")}</button>
+        <button type="button" data-action="export">${t("Choose another file", "เลือกไฟล์ใหม่")}</button></form>`,
+        );
+        dialog.querySelector("form").onsubmit = (event) => {
+          event.preventDefault();
+          if (counts.errorRows || !counts.readyRows || !state.admin) return;
+          try {
+            const all = [...assets],
+              created = new Map();
+            const pending = result.readyRows.map((row, i) => {
+              if (row.createInstrumentInput && !created.has(row.createInstrumentKey)) {
+                const asset = core.newAsset(row.createInstrumentInput, row.input.price, all.length);
+                if (all.some((a) => a.symbol === asset.symbol))
+                  throw new Error(t("Duplicate symbol", "รหัสหลักทรัพย์ซ้ำ") + " " + asset.symbol);
+                all.push(asset);
+                created.set(row.createInstrumentKey, asset.i + 1);
+              }
+              const input = excel.buildFinalImportInput(row, created);
+              return core.toTrade(input, all[input.instrumentId - 1], id, nextId + i);
+            });
+            core.positions([...trades, ...pending], all);
+            assets.push(...all.slice(assets.length));
+            trades.push(...pending);
+            nextId += pending.length;
+            state.book = id;
+            clearFilters();
+            dialog.close();
+            render();
+            notice(t("Imported trades", "นำเข้าธุรกรรมแล้ว") + " · " + pending.length);
+          } catch (error) {
+            dialog.querySelector("[role=alert]").textContent = validationMessage(error);
+          }
+        };
+      });
+    };
   }
   function exportCSV() {
     const csv = [
@@ -670,11 +1201,7 @@
         ].join(","),
       ),
     ].join("\r\n");
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    link.download = "PortfolioTrack-demo.csv";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    download(new Blob([csv], { type: "text/csv" }), "PortfolioTrack-demo.csv");
   }
   let segmentFilter;
   document.addEventListener("click", (event) => {
@@ -687,6 +1214,24 @@
     const { action, value } = button.dataset;
     if (dialog.open) dialog.close();
     switch (action) {
+      case "watch":
+        state.benchmark = value;
+        state.mode = "return";
+        render();
+        $(".graph")?.scrollIntoView({ block: "center" });
+        return;
+      case "refresh":
+        return refresh();
+      case "clearFilters":
+        clearFilters();
+        break;
+      case "removeBook":
+        return removeBook(Number(value));
+      case "defaultBook":
+        state.defaultBook = Number(value);
+        break;
+      case "removeTrade":
+        return removeTrade(Number(value));
       case "theme":
         state.dark = !state.dark;
         break;
@@ -699,6 +1244,11 @@
       case "role":
         state.admin = !state.admin;
         break;
+      case "txSort":
+        state.txSort = core.getNextTransactionSort(state.txSort, value);
+        break;
+      case "basis":
+      case "horizon":
       case "range":
       case "mode":
         state[action] = value;
@@ -728,9 +1278,9 @@
       case "bookForm":
         return bookForm(Number(value));
       case "trade":
-        return trade();
+        return trade(Number(value));
       case "export":
-        return exportCSV();
+        return excelDialog();
       default:
         return;
     }
@@ -751,6 +1301,8 @@
     $("#search").setSelectionRange(pos, pos);
   });
   window.addEventListener("hashchange", () => {
+    if (dialog.open) dialog.close();
+    clearFilters();
     state.filter = segmentFilter || "all";
     segmentFilter = null;
     state.query = "";

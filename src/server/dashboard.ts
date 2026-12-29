@@ -1,11 +1,11 @@
 import "server-only";
 
-import { dailyPriceColumns, intradayPriceColumns } from "@/lib/db/price-columns";
+import { loadDailyPrices, loadIntradayPrices } from "@/lib/db/price-history";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { and, gte, inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/runtime";
-import { historicalPrices, instruments, intradayPrices } from "@/lib/db/schema";
+import { instruments } from "@/lib/db/schema";
 import {
   ensureFreshMarketDataCache,
   BENCHMARK_WATCHLIST,
@@ -462,23 +462,8 @@ const loadDashboardBase = cache(async (portfolioScopeKey: string) => {
   }
 
   const [additionalHistoricalPriceRows, intradayPriceRows] = await Promise.all([
-    missingHistoricalInstrumentIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select(dailyPriceColumns)
-          .from(historicalPrices)
-          .where(inArray(historicalPrices.instrumentId, missingHistoricalInstrumentIds)),
-    relevantInstrumentIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select(intradayPriceColumns)
-          .from(intradayPrices)
-          .where(
-            and(
-              inArray(intradayPrices.instrumentId, relevantInstrumentIds),
-              gte(intradayPrices.observedAt, getIntradayLowerBound(earliestTradeDate)),
-            ),
-          ),
+    loadDailyPrices(missingHistoricalInstrumentIds),
+    loadIntradayPrices(relevantInstrumentIds, getIntradayLowerBound(earliestTradeDate)),
   ]);
   const historicalPriceRows = [
     ...holdingsSource.historicalPriceRows,

@@ -16,3 +16,5 @@ playwright-report/
 !.env.example
 .vercel
 .vscode/settings.json
+
+public/test/generated/

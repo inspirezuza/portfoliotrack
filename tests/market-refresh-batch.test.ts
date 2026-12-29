@@ -9,24 +9,7 @@ import type { RefreshContext, RefreshTarget } from "../src/lib/market/refresh-co
 function createTarget(id: number, symbol = `SYM${id}`): RefreshTarget {
   return {
     historyStartDate: "2026-01-01",
-    instrument: {
-      currency: "USD",
-      displayName: symbol,
-      id,
-      instrumentType: "EQUITY",
-      market: "NASDAQ",
-      providerSymbol: symbol,
-      symbol,
-      underlyingSymbol: null,
-      underlyingDisplayName: null,
-      underlyingCurrency: null,
-      underlyingProviderSymbol: null,
-      drRatio: null,
-      fxProviderSymbol: null,
-      isActive: true,
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-    },
+    instrument: { currency: "USD", id, providerSymbol: symbol, symbol },
   };
 }
 

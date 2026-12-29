@@ -1,12 +1,15 @@
 import type { instruments } from "@/lib/db/schema";
-import { applyKnownDrMetadata } from "@/lib/instruments/dr-metadata";
+import { getKnownDrMetadata } from "@/lib/instruments/dr-metadata";
 import {
   BENCHMARK_HISTORY_START_DATE,
   BENCHMARK_WATCHLIST,
 } from "@/lib/market/benchmark-watchlist";
 import type { RefreshTarget } from "@/lib/market/refresh-context";
 
-type InstrumentRow = typeof instruments.$inferSelect;
+type InstrumentRow = Pick<
+  typeof instruments.$inferSelect,
+  "id" | "symbol" | "currency" | "providerSymbol" | "underlyingProviderSymbol" | "fxProviderSymbol"
+>;
 
 type RefreshTransactionRow = {
   instrumentId: number;
@@ -50,9 +53,7 @@ export function buildMarketRefreshTargets({
       : (instrumentRows.find((instrument) => instrument.symbol === benchmarkSymbol) ?? null);
   const refreshTargets = new Map<number, RefreshTarget>();
   const instrumentRowsByProviderSymbol = new Map(
-    instrumentRows.map(
-      (instrument) => [instrument.providerSymbol, applyKnownDrMetadata(instrument)] as const,
-    ),
+    instrumentRows.map((instrument) => [instrument.providerSymbol, instrument] as const),
   );
 
   function addRefreshTargetByProviderSymbol(
@@ -75,8 +76,7 @@ export function buildMarketRefreshTargets({
     });
   }
 
-  for (const instrumentRow of instrumentRows) {
-    const instrument = applyKnownDrMetadata(instrumentRow);
+  for (const instrument of instrumentRows) {
     const historyStartDate = earliestTradeDateByInstrument.get(instrument.id) ?? null;
 
     if (historyStartDate != null) {
@@ -92,8 +92,15 @@ export function buildMarketRefreshTargets({
         );
       }
 
-      addRefreshTargetByProviderSymbol(instrument.underlyingProviderSymbol, historyStartDate);
-      addRefreshTargetByProviderSymbol(instrument.fxProviderSymbol, historyStartDate);
+      const dr = getKnownDrMetadata(instrument);
+      addRefreshTargetByProviderSymbol(
+        instrument.underlyingProviderSymbol ?? dr?.underlyingProviderSymbol ?? null,
+        historyStartDate,
+      );
+      addRefreshTargetByProviderSymbol(
+        instrument.fxProviderSymbol ?? dr?.fxProviderSymbol ?? null,
+        historyStartDate,
+      );
     }
   }
 

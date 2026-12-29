@@ -1,6 +1,7 @@
 import "server-only";
 
-import { dailyPriceColumns, type DailyPrice } from "@/lib/db/price-columns";
+import { loadDailyPrices } from "@/lib/db/price-history";
+import type { DailyPrice } from "@/lib/db/price-columns";
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import { applyKnownDrMetadata } from "@/lib/instruments/dr-metadata";
 import {
@@ -12,7 +13,6 @@ import {
 import { calculatePositions } from "@/lib/portfolio/positions";
 import { db } from "@/lib/db/runtime";
 import {
-  historicalPrices,
   instruments,
   portfolios,
   priceSnapshots,
@@ -140,13 +140,7 @@ export async function loadHoldingsSnapshotSource({
   ]);
 
   const groupedInstrumentIds = Array.from(new Set(rows.map((row) => row.instrument.id)));
-  const historicalPriceRows =
-    groupedInstrumentIds.length === 0
-      ? []
-      : await db
-          .select(dailyPriceColumns)
-          .from(historicalPrices)
-          .where(inArray(historicalPrices.instrumentId, groupedInstrumentIds));
+  const historicalPriceRows = await loadDailyPrices(groupedInstrumentIds);
 
   return {
     asOfDate,

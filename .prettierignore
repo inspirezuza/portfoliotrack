@@ -16,3 +16,5 @@ playwright-report/
 .vercel/
 .claude/
 pnpm-lock.yaml
+
+public/test/generated/

@@ -228,7 +228,7 @@ export function getTransactionExcelColumns() {
 }
 
 export async function parseTransactionExcelWorkbook(
-  buffer: Buffer,
+  buffer: Buffer | ArrayBuffer,
 ): Promise<TransactionExcelParseResult> {
   const workbook = new ExcelJS.Workbook();
 
@@ -277,6 +277,10 @@ export async function parseTransactionExcelWorkbook(
 export async function buildTransactionExcelWorkbook(
   transactions: TransactionListItem[],
 ): Promise<Buffer> {
+  return toWorkbookBuffer(await buildWorkbookBytes(transactions));
+}
+
+export async function buildWorkbookBytes(transactions: TransactionListItem[]) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "PortfolioTrack";
   workbook.created = new Date();
@@ -325,5 +329,5 @@ export async function buildTransactionExcelWorkbook(
   worksheet.getColumn("price").numFmt = "0.0000";
   worksheet.getColumn("fee").numFmt = "0.00";
 
-  return toWorkbookBuffer(await workbook.xlsx.writeBuffer());
+  return workbook.xlsx.writeBuffer();
 }

@@ -15,24 +15,7 @@ function createTarget({
 }): RefreshTarget {
   return {
     historyStartDate,
-    instrument: {
-      currency: "USD",
-      createdAt: "2026-05-29 00:00:00",
-      displayName: providerSymbol,
-      drRatio: null,
-      fxProviderSymbol: null,
-      id,
-      instrumentType: "EQUITY",
-      isActive: true,
-      market: "NASDAQ",
-      providerSymbol,
-      symbol: providerSymbol,
-      underlyingCurrency: null,
-      underlyingDisplayName: null,
-      underlyingProviderSymbol: null,
-      underlyingSymbol: null,
-      updatedAt: "2026-05-29 00:00:00",
-    },
+    instrument: { currency: "USD", id, providerSymbol, symbol: providerSymbol },
   };
 }
 
