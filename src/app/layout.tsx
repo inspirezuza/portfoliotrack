@@ -1,9 +1,10 @@
+import { ALL_PORTFOLIOS_SELECTION_KEY } from "@/lib/portfolio/paths";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { getAdminSession } from "@/lib/auth/admin";
-import { getPortfolioSelection } from "@/lib/portfolio/selection";
+import { getPagePortfolioSelection } from "@/lib/portfolio/selection";
 import { UiPreferencesProvider } from "@/lib/ui/preferences";
 import { getServerUiLanguage } from "@/lib/ui/server";
 import { getHtmlLanguage } from "@/lib/ui/translations";
@@ -26,7 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [language, session, portfolioSelection] = await Promise.all([
     getServerUiLanguage(),
     getAdminSession(),
-    getPortfolioSelection(),
+    getPagePortfolioSelection(),
   ]);
   const htmlLanguage = getHtmlLanguage(language);
 
@@ -55,8 +56,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <UiPreferencesProvider initialLanguage={language}>
           <AppShell
             isAdmin={session != null}
-            portfolios={portfolioSelection.portfolios}
-            selectedPortfolioKey={portfolioSelection.selectedPortfolio.key}
+            portfolios={portfolioSelection?.portfolios ?? []}
+            selectedPortfolioKey={
+              portfolioSelection?.selectedPortfolio.key ?? ALL_PORTFOLIOS_SELECTION_KEY
+            }
           >
             {children}
           </AppShell>

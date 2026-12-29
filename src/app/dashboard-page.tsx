@@ -1,3 +1,4 @@
+import { PortfolioUnavailable } from "@/components/portfolio-unavailable";
 import {
   DashboardMainCharts,
   DashboardMarketBenchmarksSection,
@@ -21,7 +22,7 @@ import { MarketRefreshStatus } from "@/components/market-refresh-status";
 import { PendingSubmitButton } from "@/components/pending-submit-button";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { getPortfolioDashboardPath, parsePortfolioRouteKey } from "@/lib/portfolio/paths";
-import { getPortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
+import { getPagePortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
 import { getUiCopy } from "@/lib/ui/copy";
 import { getServerUiLanguage } from "@/lib/ui/server";
 import { getUiLocale } from "@/lib/ui/translations";
@@ -44,13 +45,14 @@ const DEFAULT_DISPLAY_CURRENCY = "THB";
 
 export default async function DashboardPage({ portfolioKey, searchParams }: DashboardPageProps) {
   // These reads are independent; collapse their latency instead of awaiting in series.
-  const [language, isAdmin, resolvedSearchParams, { portfolios, selectedPortfolio }] =
-    await Promise.all([
-      getServerUiLanguage(),
-      isAdminAuthenticated(),
-      Promise.resolve(searchParams).then((value) => value ?? {}),
-      getPortfolioSelection({ portfolioKey }),
-    ]);
+  const [language, isAdmin, resolvedSearchParams, selection] = await Promise.all([
+    getServerUiLanguage(),
+    isAdminAuthenticated(),
+    Promise.resolve(searchParams).then((value) => value ?? {}),
+    getPagePortfolioSelection({ portfolioKey }),
+  ]);
+  if (!selection) return <PortfolioUnavailable />;
+  const { portfolios, selectedPortfolio } = selection;
   const copy = getUiCopy(language);
   const locale = getUiLocale(language);
   const selectedPortfolioDashboardPath = appendSearchParams(

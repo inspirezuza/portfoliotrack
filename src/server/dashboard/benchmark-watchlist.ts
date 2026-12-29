@@ -1,6 +1,7 @@
+import type { DailyPrice, IntradayBar } from "@/lib/db/price-columns";
 import { BENCHMARK_WATCHLIST } from "@/lib/market/provider";
 import type { PortfolioBenchmarkTimeline } from "@/lib/portfolio/timeline";
-import { historicalPrices, instruments, intradayPrices, priceSnapshots } from "@/lib/db/schema";
+import type { instruments, priceSnapshots } from "@/lib/db/schema";
 import { buildBenchmarkComparisonPayload } from "@/server/benchmark-comparisons";
 import {
   buildLocalDemoMonthlyReturns,
@@ -21,9 +22,9 @@ export function buildBenchmarkWatchlist({
   priceSnapshotRows,
   timeline,
 }: {
-  historicalPriceRows: Array<typeof historicalPrices.$inferSelect>;
+  historicalPriceRows: DailyPrice[];
   instrumentRows: Array<typeof instruments.$inferSelect>;
-  intradayPriceRows: Array<typeof intradayPrices.$inferSelect>;
+  intradayPriceRows: IntradayBar[];
   priceSnapshotRows: Array<typeof priceSnapshots.$inferSelect>;
   timeline: PortfolioBenchmarkTimeline;
 }) {
@@ -96,7 +97,7 @@ export function buildBenchmarkWatchlist({
         : [];
     }
 
-    const rowsByMonth = new Map<string, Array<typeof historicalPrices.$inferSelect>>();
+    const rowsByMonth = new Map<string, DailyPrice[]>();
 
     for (const row of historicalPriceRows) {
       if (row.instrumentId !== instrument.id || row.currency !== benchmark.currency) {

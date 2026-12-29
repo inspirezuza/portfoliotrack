@@ -1,3 +1,4 @@
+import { PortfolioUnavailable } from "@/components/portfolio-unavailable";
 import { redirect } from "next/navigation";
 import { TransactionWorkspaceClient } from "@/components/transaction-workspace-client";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
@@ -7,7 +8,7 @@ import {
   parsePortfolioRouteKey,
 } from "@/lib/portfolio/paths";
 import {
-  getPortfolioSelection,
+  getPagePortfolioSelection,
   getRememberedPortfolioKey,
   isAllPortfoliosSelection,
 } from "@/lib/portfolio/selection";
@@ -57,12 +58,14 @@ export default async function TransactionsPage({
   searchParams,
 }: TransactionsPageProps) {
   // These reads are independent; collapse their latency instead of awaiting in series.
-  const [language, isAdmin, resolvedSearchParams, { selectedPortfolio }] = await Promise.all([
+  const [language, isAdmin, resolvedSearchParams, selection] = await Promise.all([
     getServerUiLanguage(),
     isAdminAuthenticated(),
     Promise.resolve(searchParams).then((value) => value ?? {}),
-    getPortfolioSelection({ portfolioKey }),
+    getPagePortfolioSelection({ portfolioKey }),
   ]);
+  if (!selection) return <PortfolioUnavailable />;
+  const { selectedPortfolio } = selection;
   const copy = getUiCopy(language);
   const selectedPortfolioTransactionsPath = appendSearchParams(
     getPortfolioTransactionsPath(selectedPortfolio.key),

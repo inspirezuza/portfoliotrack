@@ -1,3 +1,4 @@
+import { databaseUnavailableResponse, reportDatabaseOutage } from "@/lib/db/availability";
 import { NextResponse } from "next/server";
 import { isAuthorizedGitHubActionsCronRequest } from "@/lib/auth/github-actions-oidc";
 import { ensureDefaultPortfolio, listPortfolios } from "@/server/portfolios";
@@ -125,6 +126,7 @@ export async function handleMarketDataCronRequest(request: Request, slotInput: s
       portfolios: results,
     });
   } catch (error) {
+    if (reportDatabaseOutage(error)) return databaseUnavailableResponse();
     console.error("Scheduled market data refresh failed", error);
     return jsonErrorResponse("INTERNAL_ERROR", "Scheduled market data refresh failed.", 500);
   }

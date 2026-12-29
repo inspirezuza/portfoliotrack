@@ -8,7 +8,15 @@ test.describe("PortfolioTrack smoke coverage", () => {
   });
 
   test("opens the dashboard with portfolio navigation", async ({ page }) => {
+    // Allow Next to compile both the redirect and the streamed portfolio route on a cold start.
+    test.setTimeout(60_000);
     await page.goto(baseUrl);
+    await page.waitForURL("**/portfolio/all");
+    await expect(page.getByRole("heading", { level: 1, name: /^(Dashboard|ภาพรวม)$/ })).toBeVisible(
+      {
+        timeout: 30_000,
+      },
+    );
 
     await expect(page.getByRole("link", { name: /portfolio/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /trade|transactions|ซื้อขาย/i })).toBeVisible();

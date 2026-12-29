@@ -1,7 +1,8 @@
+import { PortfolioUnavailable } from "@/components/portfolio-unavailable";
 import { redirect } from "next/navigation";
 import { PortfolioManagementPanel } from "@/components/portfolio-management-panel";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
-import { getPortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
+import { getPagePortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,9 @@ export default async function PortfoliosPage() {
     redirect("/login?next=/portfolios");
   }
 
-  const { portfolios, selectedPortfolio } = await getPortfolioSelection();
+  const selection = await getPagePortfolioSelection();
+  if (!selection) return <PortfolioUnavailable />;
+  const { portfolios, selectedPortfolio } = selection;
   const selectedPortfolioId = isAllPortfoliosSelection(selectedPortfolio)
     ? (portfolios.find((portfolio) => portfolio.isDefault)?.id ?? portfolios[0]?.id ?? 0)
     : selectedPortfolio.id;

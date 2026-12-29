@@ -1,6 +1,7 @@
+import { PortfolioUnavailable } from "@/components/portfolio-unavailable";
 import { redirect } from "next/navigation";
 import { getPortfolioTransactionsPath } from "@/lib/portfolio/paths";
-import { getPortfolioSelection } from "@/lib/portfolio/selection";
+import { getPagePortfolioSelection } from "@/lib/portfolio/selection";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,9 @@ function appendSearchParams(
 export default async function TransactionsRedirectPage({
   searchParams,
 }: TransactionsRedirectPageProps) {
-  const { selectedPortfolio } = await getPortfolioSelection();
+  const selection = await getPagePortfolioSelection();
+  if (!selection) return <PortfolioUnavailable />;
+  const { selectedPortfolio } = selection;
   const resolvedSearchParams = (await searchParams) ?? {};
 
   redirect(

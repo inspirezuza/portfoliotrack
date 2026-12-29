@@ -1,5 +1,6 @@
+import type { DailyPrice } from "@/lib/db/price-columns";
 import { normalizeMoney } from "@/lib/db/precision";
-import type { HistoricalPrice, Instrument, PriceSnapshot } from "@/lib/db/schema";
+import type { Instrument, PriceSnapshot } from "@/lib/db/schema";
 import { type PositionTransaction } from "@/lib/portfolio/positions";
 import type { HoldingPerformance, HoldingPerformanceKey } from "@/server/holdings";
 import { calculatePeriodPerformance } from "@/server/holdings/period-performance";
@@ -59,7 +60,7 @@ export function getPreviousClose({
   historicalRows,
   priceSnapshot,
 }: {
-  historicalRows: HistoricalPrice[];
+  historicalRows: DailyPrice[];
   priceSnapshot: PriceSnapshot | null;
 }) {
   if (priceSnapshot == null) {
@@ -117,7 +118,7 @@ export function buildHoldingPerformance({
   transactions,
 }: {
   fxRateToValuationCurrency: number | null;
-  historicalRows: HistoricalPrice[];
+  historicalRows: DailyPrice[];
   lastPrice: number | null;
   oneDayGain: number | null;
   oneDayGainPercent: number | null;

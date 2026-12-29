@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { reportDatabaseOutage } from "@/lib/db/availability";
 import {
   ALL_PORTFOLIOS_SELECTION_KEY,
   PORTFOLIO_COOKIE_KEY,
@@ -80,6 +81,17 @@ export async function getSelectedPortfolioId() {
 export async function getRememberedPortfolioKey() {
   const cookieStore = await cookies();
   return parsePortfolioRouteKey(cookieStore.get(PORTFOLIO_COOKIE_KEY)?.value);
+}
+
+// Only page rendering can fall back. API and mutation paths must never infer
+// an empty or aggregate portfolio from an unavailable database.
+export async function getPagePortfolioSelection(options?: { portfolioKey?: string | null }) {
+  try {
+    return await getPortfolioSelection(options);
+  } catch (error) {
+    if (!reportDatabaseOutage(error)) throw error;
+    return null;
+  }
 }
 
 export async function getPortfolioSelection({

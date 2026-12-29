@@ -1,5 +1,6 @@
+import type { DailyPrice } from "@/lib/db/price-columns";
 import { normalizeMoney, normalizePrice } from "@/lib/db/precision";
-import type { HistoricalPrice, Instrument, PriceSnapshot } from "@/lib/db/schema";
+import type { Instrument, PriceSnapshot } from "@/lib/db/schema";
 import type { InstrumentPosition } from "@/lib/portfolio/positions";
 import {
   buildHoldingPerformance,
@@ -43,7 +44,7 @@ export function buildHoldingRow({
   valuationCurrency,
 }: {
   fxRateToValuationCurrency: number | null;
-  historicalPriceRows: HistoricalPrice[];
+  historicalPriceRows: DailyPrice[];
   instrument: Instrument;
   underlyingFxRateToInstrumentCurrency: number | null;
   parentPriceSnapshot: PriceSnapshot | null;

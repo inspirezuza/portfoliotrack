@@ -2,6 +2,8 @@ import { Pool as NeonPool } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { drizzle as drizzleNodePostgres } from "drizzle-orm/node-postgres";
 import { Pool as NodePostgresPool } from "pg";
+import { databaseOutageCode } from "./availability";
+import { logServerWarn } from "@/lib/observability/server-log";
 import * as schema from "./schema";
 
 const DEFAULT_LOCAL_DATABASE_URL = "postgresql://postgres@localhost:5432/portfoliotrack";
@@ -42,6 +44,13 @@ export function createDatabaseHandle() {
   }
 
   const pool = new NeonPool({ connectionString: databaseUrl });
+  // Neon can emit a second error when closing the idle WebSocket after
+  // rejecting a query. Without a listener that event terminates the worker.
+  pool.on("error", (error: unknown) => {
+    logServerWarn("database.idle_client_error", "Neon closed an idle connection.", {
+      code: databaseOutageCode(error),
+    });
+  });
   const db = drizzleNeon(pool, { schema });
 
   return { db, pool };

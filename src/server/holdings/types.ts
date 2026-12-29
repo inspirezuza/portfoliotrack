@@ -1,11 +1,6 @@
+import type { DailyPrice } from "@/lib/db/price-columns";
 import type { getMarketSettings } from "@/lib/market/provider";
-import type {
-  portfolios,
-  transactions,
-  HistoricalPrice,
-  Instrument,
-  PriceSnapshot,
-} from "@/lib/db/schema";
+import type { portfolios, transactions, Instrument, PriceSnapshot } from "@/lib/db/schema";
 
 export type HoldingJoinedRow = {
   instrument: Instrument;
@@ -15,7 +10,7 @@ export type HoldingJoinedRow = {
 
 export type HoldingsSnapshotSource = {
   asOfDate: string;
-  historicalPriceRows: HistoricalPrice[];
+  historicalPriceRows: DailyPrice[];
   instrumentRows: Instrument[];
   marketSettings: Awaited<ReturnType<typeof getMarketSettings>>;
   portfolioIds: number[];

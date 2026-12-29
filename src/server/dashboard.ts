@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dailyPriceColumns, intradayPriceColumns } from "@/lib/db/price-columns";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { and, gte, inArray, sql } from "drizzle-orm";
@@ -464,13 +465,13 @@ const loadDashboardBase = cache(async (portfolioScopeKey: string) => {
     missingHistoricalInstrumentIds.length === 0
       ? Promise.resolve([])
       : db
-          .select()
+          .select(dailyPriceColumns)
           .from(historicalPrices)
           .where(inArray(historicalPrices.instrumentId, missingHistoricalInstrumentIds)),
     relevantInstrumentIds.length === 0
       ? Promise.resolve([])
       : db
-          .select()
+          .select(intradayPriceColumns)
           .from(intradayPrices)
           .where(
             and(

@@ -1,3 +1,4 @@
+import { databaseUnavailableResponse, reportDatabaseOutage } from "@/lib/db/availability";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import {
@@ -119,6 +120,7 @@ export async function GET(request: Request) {
       transactions: sortTransactionsByOrder(workspace.transactions, order),
     });
   } catch (error) {
+    if (reportDatabaseOutage(error)) return databaseUnavailableResponse();
     if (error instanceof TransactionServiceError) {
       return jsonErrorResponse(error.code, error.message, getStatusCode(error), error.details);
     }

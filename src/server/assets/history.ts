@@ -1,4 +1,4 @@
-import type { HistoricalPrice, IntradayPrice } from "@/lib/db/schema";
+import type { DailyPrice, IntradayBar } from "@/lib/db/price-columns";
 import type { MarketIntradayInterval } from "@/lib/market/types";
 
 export type AssetPricePoint = {
@@ -45,8 +45,8 @@ export function combineAssetPriceHistory({
   historyRows,
   intradayRows,
 }: {
-  historyRows: HistoricalPrice[];
-  intradayRows: IntradayPrice[];
+  historyRows: DailyPrice[];
+  intradayRows: IntradayBar[];
 }) {
   const pointsByKey = new Map<string, AssetPricePoint>();
 

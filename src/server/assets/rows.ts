@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  dailyPriceColumns,
+  intradayPriceColumns,
+  type DailyPrice,
+  type IntradayBar,
+} from "@/lib/db/price-columns";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/runtime";
 import {
@@ -8,9 +14,7 @@ import {
   intradayPrices,
   priceSnapshots,
   transactions,
-  type HistoricalPrice,
   type Instrument,
-  type IntradayPrice,
   type PriceSnapshot,
 } from "@/lib/db/schema";
 
@@ -21,13 +25,16 @@ export function quoteMatchesInstrumentCurrency(
   return snapshot != null && snapshot.currency === instrument.currency;
 }
 
-export function filterMatchingHistoryRows(rows: HistoricalPrice[], instrument: Instrument) {
+export function filterMatchingHistoryRows(
+  rows: Array<DailyPrice & { source: string }>,
+  instrument: Instrument,
+) {
   return rows
     .filter((row) => row.currency === instrument.currency)
     .sort((left, right) => left.priceDate.localeCompare(right.priceDate));
 }
 
-export function filterMatchingIntradayRows(rows: IntradayPrice[], instrument: Instrument) {
+export function filterMatchingIntradayRows(rows: IntradayBar[], instrument: Instrument) {
   return rows
     .filter((row) => row.currency === instrument.currency)
     .sort((left, right) => left.observedAt.localeCompare(right.observedAt));
@@ -58,8 +65,14 @@ export async function getAssetRows(symbol: string, portfolioIds: number[]) {
       .from(priceSnapshots)
       .where(eq(priceSnapshots.instrumentId, instrument.id))
       .then((rows) => rows[0] ?? null),
-    db.select().from(historicalPrices).where(eq(historicalPrices.instrumentId, instrument.id)),
-    db.select().from(intradayPrices).where(eq(intradayPrices.instrumentId, instrument.id)),
+    db
+      .select({ ...dailyPriceColumns, source: historicalPrices.source })
+      .from(historicalPrices)
+      .where(eq(historicalPrices.instrumentId, instrument.id)),
+    db
+      .select(intradayPriceColumns)
+      .from(intradayPrices)
+      .where(eq(intradayPrices.instrumentId, instrument.id)),
   ]);
 
   return {
@@ -78,8 +91,14 @@ export async function getAssetMarketRows(instrumentId: number) {
       .from(priceSnapshots)
       .where(eq(priceSnapshots.instrumentId, instrumentId))
       .then((rows) => rows[0] ?? null),
-    db.select().from(historicalPrices).where(eq(historicalPrices.instrumentId, instrumentId)),
-    db.select().from(intradayPrices).where(eq(intradayPrices.instrumentId, instrumentId)),
+    db
+      .select({ ...dailyPriceColumns, source: historicalPrices.source })
+      .from(historicalPrices)
+      .where(eq(historicalPrices.instrumentId, instrumentId)),
+    db
+      .select(intradayPriceColumns)
+      .from(intradayPrices)
+      .where(eq(intradayPrices.instrumentId, instrumentId)),
   ]);
 
   return {

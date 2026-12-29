@@ -1,3 +1,4 @@
+import { PortfolioUnavailable } from "@/components/portfolio-unavailable";
 import { notFound } from "next/navigation";
 import { AssetHeader } from "@/components/asset-header";
 import { DeferredAssetPriceChart } from "@/components/asset-deferred-widgets";
@@ -6,7 +7,7 @@ import { AssetDetailSidebar } from "@/components/asset-detail/sidebar";
 import { AssetPerformanceMetrics } from "@/components/asset-detail/performance-metrics";
 import { AssetTransactionHistory } from "@/components/asset-detail/transaction-history";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
-import { getPortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
+import { getPagePortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
 import { getAssetDetail } from "@/server/assets";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,13 @@ type AssetDetailPageProps = {
 
 export default async function AssetDetailPage({ params }: AssetDetailPageProps) {
   // Independent reads — run concurrently before the asset detail load.
-  const [isAdmin, { portfolios, selectedPortfolio }, { symbol }] = await Promise.all([
+  const [isAdmin, selection, { symbol }] = await Promise.all([
     isAdminAuthenticated(),
-    getPortfolioSelection(),
+    getPagePortfolioSelection(),
     params,
   ]);
+  if (!selection) return <PortfolioUnavailable />;
+  const { portfolios, selectedPortfolio } = selection;
   const isAggregatePortfolio = isAllPortfoliosSelection(selectedPortfolio);
   const asset = await getAssetDetail(symbol, {
     ...(isAggregatePortfolio

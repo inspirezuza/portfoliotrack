@@ -1,5 +1,6 @@
+import type { DailyPrice, IntradayBar } from "@/lib/db/price-columns";
 import { normalizeMoney } from "@/lib/db/precision";
-import { historicalPrices, instruments, intradayPrices, priceSnapshots } from "@/lib/db/schema";
+import type { instruments, priceSnapshots } from "@/lib/db/schema";
 import type { TimelineIntradayPrice } from "@/lib/portfolio/timeline";
 
 export type DashboardFxTransactionRow = {
@@ -72,9 +73,9 @@ export function buildDashboardFxConvertedRows({
 }: {
   benchmarkInstrumentId: number | null;
   fxInstrumentIds: number[];
-  historicalPriceRows: Array<typeof historicalPrices.$inferSelect>;
+  historicalPriceRows: DailyPrice[];
   instrumentRows: Array<typeof instruments.$inferSelect>;
-  intradayPriceRows: Array<typeof intradayPrices.$inferSelect>;
+  intradayPriceRows: IntradayBar[];
   priceSnapshotRows: Array<typeof priceSnapshots.$inferSelect>;
   transactionRows: DashboardFxTransactionRow[];
   valuationCurrency: string;

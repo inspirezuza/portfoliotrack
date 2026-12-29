@@ -1,5 +1,5 @@
+import type { DailyPrice } from "@/lib/db/price-columns";
 import { normalizeMoney } from "@/lib/db/precision";
-import type { HistoricalPrice } from "@/lib/db/schema";
 import type { HoldingPerformance, HoldingPerformanceTimeframe } from "@/server/holdings";
 
 export function getEmptyHoldingPerformance(): HoldingPerformance {
@@ -94,7 +94,7 @@ function getHistoricalCloseAtOrBefore({
   startDate,
 }: {
   currency: string;
-  historicalRows: HistoricalPrice[];
+  historicalRows: DailyPrice[];
   startDate: string;
 }) {
   let close: number | null = null;
@@ -119,7 +119,7 @@ function getEarliestHistoricalClose({
   historicalRows,
 }: {
   currency: string;
-  historicalRows: HistoricalPrice[];
+  historicalRows: DailyPrice[];
 }) {
   let close: number | null = null;
   let earliestDate: string | null = null;
@@ -144,7 +144,7 @@ export function calculatePeriodPerformance({
   timeframe,
 }: {
   fxRateToValuationCurrency: number | null;
-  historicalRows: HistoricalPrice[];
+  historicalRows: DailyPrice[];
   lastPrice: number | null;
   latestDate: string | null;
   priceCurrency: string | null;

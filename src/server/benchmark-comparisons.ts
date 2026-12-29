@@ -1,5 +1,11 @@
 import "server-only";
 
+import {
+  dailyPriceColumns,
+  intradayPriceColumns,
+  type DailyPrice,
+  type IntradayBar,
+} from "@/lib/db/price-columns";
 import { eq, or } from "drizzle-orm";
 import { db } from "@/lib/db/runtime";
 import { historicalPrices, instruments, intradayPrices, priceSnapshots } from "@/lib/db/schema";
@@ -43,8 +49,6 @@ export type BenchmarkComparisonPayload = {
 };
 
 type InstrumentRow = typeof instruments.$inferSelect;
-type HistoricalPriceRow = typeof historicalPrices.$inferSelect;
-type IntradayPriceRow = typeof intradayPrices.$inferSelect;
 type PriceSnapshotRow = typeof priceSnapshots.$inferSelect;
 
 export class BenchmarkComparisonServiceError extends Error {
@@ -161,9 +165,9 @@ export function buildBenchmarkComparisonPayload({
   intradayPriceRows,
   priceSnapshotRows,
 }: {
-  historicalPriceRows: HistoricalPriceRow[];
+  historicalPriceRows: DailyPrice[];
   instrument: InstrumentRow;
-  intradayPriceRows: IntradayPriceRow[];
+  intradayPriceRows: IntradayBar[];
   priceSnapshotRows: PriceSnapshotRow[];
 }): BenchmarkComparisonPayload {
   const historyRows = historicalPriceRows
@@ -223,8 +227,14 @@ export function buildBenchmarkComparisonPayload({
 
 async function loadComparisonPayload(instrument: InstrumentRow) {
   const [historicalPriceRows, intradayPriceRows, priceSnapshotRows] = await Promise.all([
-    db.select().from(historicalPrices).where(eq(historicalPrices.instrumentId, instrument.id)),
-    db.select().from(intradayPrices).where(eq(intradayPrices.instrumentId, instrument.id)),
+    db
+      .select(dailyPriceColumns)
+      .from(historicalPrices)
+      .where(eq(historicalPrices.instrumentId, instrument.id)),
+    db
+      .select(intradayPriceColumns)
+      .from(intradayPrices)
+      .where(eq(intradayPrices.instrumentId, instrument.id)),
     db.select().from(priceSnapshots).where(eq(priceSnapshots.instrumentId, instrument.id)),
   ]);
 

@@ -1,10 +1,11 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { eq, inArray, min } from "drizzle-orm";
 import { OperationTimeoutError, withOperationTimeout } from "@/lib/async/timeout";
 import { db } from "@/lib/db/runtime-core";
 import { instruments, priceSnapshots, transactions } from "@/lib/db/schema";
 import {
   DEFAULT_AUTO_REFRESH_TIMEOUT_MS,
-  ensureBenchmarkWatchlistInstruments,
+  getMissingBenchmarkWatchlistInstruments,
+  insertBenchmarkWatchlistInstruments,
 } from "@/lib/market/benchmark-watchlist";
 import { getCurrentLocalIsoDate, isMarketDataStale } from "@/lib/market/freshness";
 import {
@@ -153,20 +154,28 @@ async function buildRefreshContext({
   includeBenchmark?: boolean;
 }): Promise<RefreshContext> {
   const portfolioId = parsePortfolioId(portfolioIdInput);
-  await ensureBenchmarkWatchlistInstruments();
-  const [{ baseCurrency, benchmarkSymbol, marketRefreshMinutes }, instrumentRows, transactionRows] =
-    await Promise.all([
-      getMarketSettings(),
-      db.select().from(instruments),
-      db
-        .select({
-          instrumentId: transactions.instrumentId,
-          tradeDate: transactions.tradeDate,
-        })
-        .from(transactions)
-        .where(eq(transactions.portfolioId, portfolioId))
-        .orderBy(asc(transactions.tradeDate), asc(transactions.createdAt), asc(transactions.id)),
-    ]);
+  const [
+    { baseCurrency, benchmarkSymbol, marketRefreshMinutes },
+    existingInstruments,
+    transactionRows,
+  ] = await Promise.all([
+    getMarketSettings(),
+    db.select().from(instruments),
+    db
+      .select({
+        instrumentId: transactions.instrumentId,
+        tradeDate: min(transactions.tradeDate).mapWith(String),
+      })
+      .from(transactions)
+      .where(eq(transactions.portfolioId, portfolioId))
+      .groupBy(transactions.instrumentId),
+  ]);
+  let instrumentRows = existingInstruments;
+  const missing = getMissingBenchmarkWatchlistInstruments(instrumentRows.map((row) => row.symbol));
+  if (missing.length) {
+    await insertBenchmarkWatchlistInstruments(missing);
+    instrumentRows = await db.select().from(instruments);
+  }
   const today = getCurrentLocalIsoDate();
   const refreshTargets = buildMarketRefreshTargets({
     baseCurrency,

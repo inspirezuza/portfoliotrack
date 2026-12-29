@@ -1,3 +1,4 @@
+import { databaseUnavailableResponse, reportDatabaseOutage } from "@/lib/db/availability";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { getPortfolioSelection, isAllPortfoliosSelection } from "@/lib/portfolio/selection";
@@ -34,6 +35,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
     return NextResponse.json({ asset });
   } catch (error) {
+    if (reportDatabaseOutage(error)) return databaseUnavailableResponse();
     console.error("Unexpected asset detail API failure", error);
 
     return NextResponse.json(

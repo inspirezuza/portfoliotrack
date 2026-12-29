@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { inArray, max, min } from "drizzle-orm";
 import { db } from "@/lib/db/runtime-core";
 import { historicalPrices, intradayPrices, priceSnapshots } from "@/lib/db/schema";
 import { getExpectedHistoryTailDate } from "@/lib/market/freshness";
@@ -21,9 +21,12 @@ type HistoryCoverageTarget = {
 type HistoryCoverageRow = {
   currency: string;
   instrumentId: number;
-  priceDate: string;
+  earliestPriceDate: string | null;
+  latestPriceDate: string | null;
 };
 
+// The query emits one range for each instrument/currency pair. Ignore legacy
+// prices from a different currency even when the instrument id matches.
 export function buildHistoryCoverageByInstrumentRows({
   rows,
   targets,
@@ -31,40 +34,15 @@ export function buildHistoryCoverageByInstrumentRows({
   rows: HistoryCoverageRow[];
   targets: HistoryCoverageTarget[];
 }) {
-  const targetByInstrumentId = new Map(
-    targets.map((target) => [target.instrumentId, target] as const),
+  const currencies = new Map(targets.map((target) => [target.instrumentId, target.currency]));
+  return new Map(
+    rows
+      .filter((row) => currencies.get(row.instrumentId) === row.currency)
+      .map(
+        ({ instrumentId, earliestPriceDate, latestPriceDate }) =>
+          [instrumentId, { earliestPriceDate, latestPriceDate }] as const,
+      ),
   );
-  const coverageByInstrument = new Map<
-    number,
-    { earliestPriceDate: string | null; latestPriceDate: string | null }
-  >();
-
-  for (const row of rows) {
-    const target = targetByInstrumentId.get(row.instrumentId);
-
-    if (target == null || row.currency !== target.currency) {
-      continue;
-    }
-
-    const existingCoverage = coverageByInstrument.get(row.instrumentId) ?? {
-      earliestPriceDate: null,
-      latestPriceDate: null,
-    };
-
-    coverageByInstrument.set(row.instrumentId, {
-      earliestPriceDate:
-        existingCoverage.earliestPriceDate == null ||
-        row.priceDate < existingCoverage.earliestPriceDate
-          ? row.priceDate
-          : existingCoverage.earliestPriceDate,
-      latestPriceDate:
-        existingCoverage.latestPriceDate == null || row.priceDate > existingCoverage.latestPriceDate
-          ? row.priceDate
-          : existingCoverage.latestPriceDate,
-    });
-  }
-
-  return coverageByInstrument;
 }
 
 export async function getHistoryCoverageByInstrument(targets: RefreshTarget[]) {
@@ -78,7 +56,8 @@ export async function getHistoryCoverageByInstrument(targets: RefreshTarget[]) {
     .select({
       instrumentId: historicalPrices.instrumentId,
       currency: historicalPrices.currency,
-      priceDate: historicalPrices.priceDate,
+      earliestPriceDate: min(historicalPrices.priceDate),
+      latestPriceDate: max(historicalPrices.priceDate),
     })
     .from(historicalPrices)
     .where(
@@ -86,7 +65,8 @@ export async function getHistoryCoverageByInstrument(targets: RefreshTarget[]) {
         historicalPrices.instrumentId,
         historyTargets.map((target) => target.instrument.id),
       ),
-    );
+    )
+    .groupBy(historicalPrices.instrumentId, historicalPrices.currency);
 
   return buildHistoryCoverageByInstrumentRows({
     rows: historicalRows,

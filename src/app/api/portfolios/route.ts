@@ -1,3 +1,4 @@
+import { databaseUnavailableResponse, reportDatabaseOutage } from "@/lib/db/availability";
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { PORTFOLIO_COOKIE_KEY } from "@/lib/portfolio/selection";
@@ -63,9 +64,12 @@ async function assertAdmin() {
 }
 
 export async function GET() {
-  const portfolios = await listPortfolios();
-
-  return NextResponse.json({ portfolios });
+  try {
+    return NextResponse.json({ portfolios: await listPortfolios() });
+  } catch (error) {
+    if (reportDatabaseOutage(error)) return databaseUnavailableResponse();
+    throw error;
+  }
 }
 
 export async function POST(request: Request) {
