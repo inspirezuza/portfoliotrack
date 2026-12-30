@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatCurrency, formatPercentRatio } from "@/lib/format";
 import { getUiCopy } from "@/lib/ui/copy";
@@ -8,6 +9,8 @@ import { getUiLocale, type UiLanguage } from "@/lib/ui/translations";
 
 type AllocationHolding = {
   instrumentId: number;
+  market: string;
+  instrumentType: string;
   symbol: string;
   displayName: string;
   currency: string;
@@ -42,7 +45,7 @@ type AllocationTooltipProps = {
   }>;
 };
 
-const HOLDING_COLORS = ["#08745d", "#b87824", "#3d6fb6", "#9a5bb5", "#d05a47", "#2f8f9d"];
+const HOLDING_COLORS = ["#ff692e", "#5476ec", "#22b7a3", "#ffbc48", "#9b83e9", "#c0c9d7"];
 
 const MAX_PRIMARY_SLICES = 5;
 
@@ -64,7 +67,11 @@ function getHoldingChartValue(holding: AllocationHolding, useValuationCurrency: 
   };
 }
 
-function buildAllocationSlices(holdings: AllocationHolding[], language: UiLanguage) {
+function buildAllocationSlices(
+  holdings: AllocationHolding[],
+  language: UiLanguage,
+  byMarket: boolean,
+) {
   const copy = getUiCopy(language).holdings.allocation;
   const useValuationCurrency = new Set(holdings.map((holding) => holding.currency)).size > 1;
   const chartHoldings = holdings
@@ -88,15 +95,27 @@ function buildAllocationSlices(holdings: AllocationHolding[], language: UiLangua
     return [];
   }
 
-  const primaryHoldings = chartHoldings.slice(0, MAX_PRIMARY_SLICES);
-  const otherHoldings = chartHoldings.slice(MAX_PRIMARY_SLICES);
+  const groups = new Map<string, (typeof chartHoldings)[number]>();
+  if (byMarket) {
+    for (const holding of chartHoldings) {
+      const key = holding.instrumentType === "DR" ? "DR" : holding.market;
+      const group = groups.get(key);
+      if (group) group.chartValue += holding.chartValue;
+      else groups.set(key, { ...holding, symbol: key, displayName: key });
+    }
+  }
+  const items = byMarket
+    ? [...groups.values()].sort((a, b) => b.chartValue - a.chartValue)
+    : chartHoldings;
+  const primaryHoldings = items.slice(0, MAX_PRIMARY_SLICES);
+  const otherHoldings = items.slice(MAX_PRIMARY_SLICES);
   const slices = primaryHoldings.map((holding, index) => ({
     id: String(holding.instrumentId),
     symbol: holding.symbol,
     displayName: holding.displayName,
     currency: holding.chartCurrency,
     value: holding.chartValue,
-    weight: holding.portfolioWeight ?? holding.chartValue / totalValue,
+    weight: holding.chartValue / totalValue,
     color: HOLDING_COLORS[index % HOLDING_COLORS.length],
   }));
 
@@ -141,50 +160,80 @@ function AllocationTooltip({ active, language, payload }: AllocationTooltipProps
 export function HoldingsAllocationChart({ holdings, language }: HoldingsAllocationChartProps) {
   const copy = getUiCopy(language).holdings.allocation;
   const locale = getUiLocale(language);
-  const slices = useMemo(() => buildAllocationSlices(holdings, language), [holdings, language]);
-
-  if (slices.length === 0) {
-    return null;
-  }
+  const th = language === "TH";
+  const [byMarket, setByMarket] = useState(false);
+  const slices = useMemo(
+    () => buildAllocationSlices(holdings, language, byMarket),
+    [holdings, language, byMarket],
+  );
 
   return (
-    <div className="holdings-allocation" aria-label={copy.ariaLabel}>
-      <div className="holdings-pie-shell">
-        <ResponsiveContainer width="100%" height={190}>
-          <PieChart>
-            <Pie
-              data={slices}
-              dataKey="value"
-              nameKey="symbol"
-              cx="50%"
-              cy="50%"
-              innerRadius="58%"
-              outerRadius="82%"
-              paddingAngle={0}
-              stroke="none"
-              strokeWidth={0}
-              isAnimationActive={false}
-            >
-              {slices.map((slice) => (
-                <Cell key={slice.id} fill={slice.color} />
-              ))}
-            </Pie>
-            <Tooltip content={<AllocationTooltip language={language} />} />
-          </PieChart>
-        </ResponsiveContainer>
+    <section className="pt-panel pt-allocation" aria-label={copy.ariaLabel}>
+      <div className="pt-between">
+        <h2>{th ? "สัดส่วนพอร์ต" : "Allocation"}</h2>
+        <select
+          aria-label={th ? "จัดกลุ่ม" : "Group by"}
+          value={byMarket ? "market" : "asset"}
+          onChange={(e) => setByMarket(e.target.value === "market")}
+        >
+          <option value="asset">{th ? "สินทรัพย์" : "Asset"}</option>
+          <option value="market">{th ? "ตลาด" : "Market"}</option>
+        </select>
       </div>
+      {slices.length === 0 ? (
+        <p className="pt-pie-empty">
+          {th ? "ยังไม่มีมูลค่าสินทรัพย์ให้แสดงสัดส่วน" : "No holdings with a value to show yet."}
+        </p>
+      ) : (
+        <div className="pt-pie">
+          <div className="pt-count">
+            <b>{holdings.length}</b>
+            <span>{th ? "สินทรัพย์" : "Assets"}</span>
+          </div>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={slices}
+                dataKey="value"
+                nameKey="symbol"
+                cx="50%"
+                cy="50%"
+                innerRadius="72%"
+                outerRadius="92%"
+                startAngle={90}
+                endAngle={-270}
+                paddingAngle={slices.length > 1 ? 3 : 0}
+                stroke="none"
+                strokeWidth={0}
+                isAnimationActive={false}
+              >
+                {slices.map((slice) => (
+                  <Cell key={slice.id} fill={slice.color} />
+                ))}
+              </Pie>
+              <Tooltip content={<AllocationTooltip language={language} />} />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      )}
 
-      <ul className="holdings-pie-legend">
+      <ul className="pt-legend">
         {slices.map((slice) => (
           <li key={slice.id}>
             <span style={{ background: slice.color }} aria-hidden="true" />
             <div>
-              <strong>{slice.symbol}</strong>
+              {!byMarket && slice.id !== "other" ? (
+                <Link prefetch={false} href={"/assets/" + encodeURIComponent(slice.symbol)}>
+                  {slice.symbol}
+                </Link>
+              ) : (
+                <strong>{slice.symbol}</strong>
+              )}
               <em>{formatPercentRatio(slice.weight, { locale })}</em>
             </div>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

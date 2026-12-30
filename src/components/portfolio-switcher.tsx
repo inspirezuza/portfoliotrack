@@ -7,6 +7,7 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import {
   ALL_PORTFOLIOS_SELECTION_KEY,
   getPortfolioDashboardPath,
+  getPortfolioHoldingsPath,
   getPortfolioKeyFromPathname,
   getPortfolioTransactionsPath,
   isPortfolioTransactionsPath,
@@ -56,7 +57,9 @@ export function PortfolioSwitcher({
         const nextPath =
           pathname === "/transactions" || isPortfolioTransactionsPath(pathname)
             ? getPortfolioTransactionsPath(portfolioId)
-            : getPortfolioDashboardPath(portfolioId);
+            : pathname.endsWith("/holdings")
+              ? getPortfolioHoldingsPath(portfolioId)
+              : getPortfolioDashboardPath(portfolioId);
 
         router.push(nextPath);
       } finally {

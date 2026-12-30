@@ -14,7 +14,7 @@ export default async function PortfoliosPage() {
   }
 
   const selection = await getPagePortfolioSelection();
-  if (!selection) return <PortfolioUnavailable />;
+  if ("unavailable" in selection) return <PortfolioUnavailable resetAt={selection.resetAt} />;
   const { portfolios, selectedPortfolio } = selection;
   const selectedPortfolioId = isAllPortfoliosSelection(selectedPortfolio)
     ? (portfolios.find((portfolio) => portfolio.isDefault)?.id ?? portfolios[0]?.id ?? 0)

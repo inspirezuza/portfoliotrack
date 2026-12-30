@@ -133,6 +133,7 @@ export type DashboardMarketData = DashboardSnapshot["marketData"];
  * and rendered synchronously so the page paints without waiting on the timeline.
  */
 export type DashboardOverview = {
+  holdingTrends: Record<number, number[]>;
   summary: DashboardSummary;
   holdingsSnapshot: HoldingsSnapshot;
   marketData: DashboardMarketData;
@@ -181,10 +182,10 @@ function getPortfolioScopeKey(portfolioIds: number[]) {
 // Cross-request cache backstop. The version key (below) already busts the cache
 // the moment any underlying row changes, so this is only a ceiling that lets
 // abandoned entries (e.g. a portfolio nobody visits anymore) expire.
-const DASHBOARD_CACHE_REVALIDATE_SECONDS = 120;
+const DASHBOARD_CACHE_REVALIDATE_SECONDS = 30 * 60;
 // Bump when cached dashboard semantics or payload shape changes. Data-version
 // keys only reflect database writes, so they cannot invalidate code-only changes.
-const DASHBOARD_CACHE_SCHEMA_VERSION = "2";
+const DASHBOARD_CACHE_SCHEMA_VERSION = "3";
 
 // The longest intraday window the refresh maintains is 1h @ 35 days, so intraday
 // bars older than this are never plotted. Bounding the load avoids pulling years
@@ -494,6 +495,7 @@ const loadDashboardBase = cache(async (portfolioScopeKey: string) => {
     transactionRows: convertedTransactionRows,
   });
   return {
+    asOfDate: holdingsSource.asOfDate,
     holdingsSnapshot,
     performanceSummary,
     marketData: {
@@ -541,7 +543,25 @@ function buildDashboardSummary(holdingsSnapshot: HoldingsSnapshot): DashboardSum
 async function buildDashboardOverview(portfolioScopeKey: string): Promise<DashboardOverview> {
   const base = await loadDashboardBase(portfolioScopeKey);
 
+  // Reuse the already loaded daily closes for the five preview sparklines.
+  const leaders = [...base.holdingsSnapshot.holdings]
+    .sort((a, b) => (b.portfolioWeight ?? 0) - (a.portfolioWeight ?? 0))
+    .slice(0, 5);
+  const holdingTrends = Object.fromEntries(
+    leaders.map((holding) => {
+      const daily = base.historicalPriceRows
+        .filter(
+          (row) =>
+            row.instrumentId === holding.instrumentId &&
+            row.currency === holding.currency &&
+            row.priceDate <= base.asOfDate,
+        )
+        .sort((a, b) => a.priceDate.localeCompare(b.priceDate));
+      return [holding.instrumentId, daily.slice(-30).map((row) => row.close)];
+    }),
+  );
   return {
+    holdingTrends,
     summary: buildDashboardSummary(base.holdingsSnapshot),
     holdingsSnapshot: base.holdingsSnapshot,
     marketData: base.marketData,

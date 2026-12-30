@@ -1,3 +1,4 @@
+import { PortfolioChoice } from "@/components/app-shell";
 import Link from "next/link";
 import type { AssetDetail } from "@/server/assets";
 import { InstrumentLogo } from "@/components/instrument-logo";
@@ -29,6 +30,7 @@ export function AssetHeader({ asset }: AssetHeaderProps) {
           </h1>
         </div>
       </div>
+      <PortfolioChoice />
       <a
         href={asset.instrument.providerHistoryUrl}
         target="_blank"

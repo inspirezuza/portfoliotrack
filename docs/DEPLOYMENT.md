@@ -82,9 +82,9 @@ GitHub Actions runs `pnpm install --frozen-lockfile` and `pnpm run verify` befor
 
 After deploy:
 
-- Visit the public URL while logged out and confirm dashboard, transactions, and asset detail pages load read-only. `/holdings` should redirect to the dashboard.
-- Confirm the Vercel Cron entries exist for `GET /api/cron/market-data/1000`, `/1230`, `/1430`, `/1635`, `/1800`, `/1900`, `/2000`, `/2030`, `/2100`, `/2130`, `/2200`, `/2300`, `/0000`, `/0300`, and `/0400`. These cover the Thai session, evening fallback, and US open/close across daylight-saving changes in `Asia/Bangkok`. On Vercel Hobby, cron timing is hourly best-effort, so treat these as target windows rather than exact minute triggers.
-- Confirm the GitHub Actions `Market refresh fallback` workflow is enabled and the `APP_BASE_URL` repository variable points at the production origin. It authenticates with GitHub OIDC rather than a repo `CRON_SECRET`, so it keeps running even if the old GitHub keep-warm secret drifts.
+- Visit the public URL while logged out and confirm dashboard, transactions, and asset detail pages load read-only. `/holdings` should open the selected portfolio’s holdings.
+- Check the four weekday UTC jobs in Vercel for slots 1200, 1700, 2200 and 0500. Bangkok's 05:00 run is Tuesday through Saturday. Hobby timings are best effort within the hour.
+- Keep the GitHub Actions market fallback and keep-warm workflows manual only. The fallback requires APP_BASE_URL and GitHub OIDC.
 - Visit `/login`, sign in as admin, then confirm create/update/delete and refresh controls appear. Manual refresh should start quickly, show a running status, and complete through the protected worker instead of holding the original browser request open.
 - On `/transactions`, confirm the Dime/Webull broker selector is available in the admin transaction form, the Excel template downloads, ledger export requires admin, and an uploaded template can be previewed. Rows with `Instrument Action = CREATE` should create missing instruments during commit.
 - Use `/api/auth/logout` through the header logout button to return to public read-only mode.

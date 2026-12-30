@@ -25,7 +25,7 @@ export default async function AssetDetailPage({ params }: AssetDetailPageProps) 
     getPagePortfolioSelection(),
     params,
   ]);
-  if (!selection) return <PortfolioUnavailable />;
+  if ("unavailable" in selection) return <PortfolioUnavailable resetAt={selection.resetAt} />;
   const { portfolios, selectedPortfolio } = selection;
   const isAggregatePortfolio = isAllPortfoliosSelection(selectedPortfolio);
   const asset = await getAssetDetail(symbol, {

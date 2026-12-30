@@ -20,6 +20,10 @@ export function getPortfolioDashboardPath(portfolioKey: string) {
   return `/portfolio/${portfolioKey}`;
 }
 
+export function getPortfolioHoldingsPath(portfolioKey: string) {
+  return "/portfolio/" + portfolioKey + "/holdings";
+}
+
 export function getPortfolioTransactionsPath(portfolioKey: string) {
   return `/portfolio/${portfolioKey}/transactions`;
 }

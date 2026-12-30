@@ -18,37 +18,37 @@ function ChartSkeleton({ minHeight }: { minHeight: number }) {
 
 async function MainChartsContent({
   scope,
+  comparison,
   language,
   performanceSummary,
 }: {
   scope: DashboardScope;
+  comparison?: boolean;
   language: UiLanguage;
   performanceSummary: DashboardPerformanceSummary;
 }) {
   const { benchmarkWatchlist, timeline } = await getDashboardCharts(scope);
 
-  return (
-    <>
-      <DeferredBenchmarkChart
-        benchmarkOverlays={benchmarkWatchlist.overlays}
-        benchmarkQuotes={benchmarkWatchlist.quotes}
-        benchmarkSymbol={timeline.benchmarkSymbol}
-        benchmarkCurrency={timeline.benchmarkCurrency}
-        comparisonBasis={timeline.comparisonBasis}
-        language={language}
-        performanceSeries={timeline.performanceSeries}
-        performanceSummary={performanceSummary}
-        portfolioCurrency={timeline.portfolioCurrency}
-        status={timeline.status}
-      />
-
-      <DeferredPortfolioChart
-        currency={timeline.portfolioCurrency}
-        language={language}
-        series={timeline.portfolio}
-        status={timeline.status}
-      />
-    </>
+  return comparison ? (
+    <DeferredBenchmarkChart
+      benchmarkOverlays={benchmarkWatchlist.overlays}
+      benchmarkQuotes={benchmarkWatchlist.quotes}
+      benchmarkSymbol={timeline.benchmarkSymbol}
+      benchmarkCurrency={timeline.benchmarkCurrency}
+      comparisonBasis={timeline.comparisonBasis}
+      language={language}
+      performanceSeries={timeline.performanceSeries}
+      performanceSummary={performanceSummary}
+      portfolioCurrency={timeline.portfolioCurrency}
+      status={timeline.status}
+    />
+  ) : (
+    <DeferredPortfolioChart
+      currency={timeline.portfolioCurrency}
+      language={language}
+      series={timeline.portfolio}
+      status={timeline.status}
+    />
   );
 }
 
@@ -61,22 +61,14 @@ async function MainChartsContent({
  */
 export function DashboardMainCharts(props: {
   scope: DashboardScope;
+  comparison?: boolean;
   language: UiLanguage;
   performanceSummary: DashboardPerformanceSummary;
 }) {
   return (
-    <div className="workstation-main-stack">
-      <Suspense
-        fallback={
-          <>
-            <ChartSkeleton minHeight={380} />
-            <ChartSkeleton minHeight={300} />
-          </>
-        }
-      >
-        <MainChartsContent {...props} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<ChartSkeleton minHeight={300} />}>
+      <MainChartsContent {...props} />
+    </Suspense>
   );
 }
 

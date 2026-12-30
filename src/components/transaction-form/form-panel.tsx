@@ -56,6 +56,7 @@ export function TransactionFormPanel({
 }: TransactionFormPanelProps) {
   return (
     <article
+      id={isEditing ? undefined : "new-trade"}
       className="surface-card transaction-panel"
       aria-busy={isFormBusy || isCreatingInstrument}
     >

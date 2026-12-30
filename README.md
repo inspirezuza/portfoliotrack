@@ -27,9 +27,13 @@ The test workspace shares the application's position calculations, return series
 
 Run `pnpm run demo:build` to regenerate the browser bundles after editing shared TypeScript and before opening `public/test.html` directly. Dev, build and Playwright scripts generate them automatically. The Excel bundle loads only when needed.
 
+## Viewing an export during downtime
+
+If the database is unavailable, choose **Open Excel file** to inspect one PortfolioTrack .xlsx export up to 5 MB and 5,000 rows. The browser computes positions from the rows locally. It does not upload the file or use live prices. An incomplete history with oversells shows trades only. Closing the preview or reloading clears it.
+
 ## Market history transfer
 
-The dashboard, holdings, asset pages, and benchmark comparisons share a price reader that groups daily data by year and intraday data by month. A bounded process cache keeps only the price points. PostgreSQL checks each group's full content on each read, including historical corrections, and omits payloads already available to that worker. A cold worker receives all requested groups. This saves network transfer at the cost of aggregation work in PostgreSQL. It does not limit total monthly usage or change the refresh schedule.
+The dashboard, holdings, asset pages, and benchmark comparisons share a price reader that groups daily data by year and intraday data by month. A bounded process cache keeps only the price points. PostgreSQL checks each group's full content on each read, including historical corrections, and omits payloads already available to that worker. A cold worker receives all requested groups. This saves network transfer at the cost of aggregation work in PostgreSQL. The dashboard also reuses each version of its overview and charts for up to 30 minutes between revalidations. A lightweight version query on page load detects changes such as new transactions and price snapshots. These savings do not cap monthly usage.
 
 ## Tech Stack
 
@@ -154,7 +158,7 @@ The production database lives in Neon Postgres. See [docs/DEPLOYMENT.md](docs/DE
 
 The database schema is declared in `src/lib/db/schema.ts`, with SQL migrations in `drizzle/`. Use `pnpm run db:generate` after schema changes, review the generated SQL, optionally run `pnpm run db:check`, use `pnpm run db:migrate:local` for local schema pushes, and use `pnpm run db:migrate:prod` for production migration handoff.
 
-Market refresh runs are tracked in `market_refresh_runs`. Vercel Cron calls slot-specific routes in `Asia/Bangkok` at 10:00, 12:30, 14:30, and 16:35 for the Thai market; 18:00, 19:00, and 20:00 for evening coverage; and 20:30, 21:00, 21:30, 22:00, 23:00, 00:00, 03:00, and 04:00 across US market open and close in both daylight-saving and standard time. Each route requires either `Authorization: Bearer $CRON_SECRET` from Vercel Cron or a GitHub Actions OIDC token from `.github/workflows/market-refresh.yml`, starts every portfolio through the guarded `daily-auto` path, and records one run per Bangkok day per portfolio per slot. Admin manual refresh remains available from the app and bypasses the scheduled slot limit. Manual and cron refreshes return quickly, then a protected worker processes market data in batches and updates run progress so older portfolios do not hold a browser request open until Vercel times out. Vercel Hobby cron timing is hourly best-effort, so these slots are target windows rather than exact minute guarantees; the GitHub workflow is an authenticated fallback and the run table keeps duplicate slot calls idempotent. Dashboard price freshness is based on open-position quotes, so a newer benchmark quote cannot mask stale holdings.
+Vercel runs the market refresh at 05:00, 10:00, 15:00 and 22:00 UTC on Monday through Friday. In Bangkok these are 12:00, 17:00 and 22:00 on weekdays plus 05:00 Tuesday through Saturday, covering the previous US close. Times are best-effort hourly windows. The scheduled jobs still use the protected batch worker and one run per portfolio and slot. Admin refresh remains available for individual portfolios. Both GitHub Actions workflows for market refresh and keep-warm are manual only to avoid redundant background requests.
 
 ## Notes For Future Work
 

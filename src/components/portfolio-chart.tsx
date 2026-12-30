@@ -93,7 +93,7 @@ function PortfolioChartTooltip({
 export function PortfolioChart({ currency, language, series, status }: PortfolioChartProps) {
   const copy = getUiCopy(language);
   const locale = getUiLocale(language);
-  const [timeframe, setTimeframe] = useState<TimeframeKey>("ALL");
+  const [timeframe, setTimeframe] = useState<TimeframeKey>("6M");
   const [selection, setSelection] = useState<SelectionRange | null>(null);
   const isDraggingRef = useRef(false);
   const { chartContainerRef, chartRenderKey } = useChartVisibilityKey();
@@ -169,12 +169,25 @@ export function PortfolioChart({ currency, language, series, status }: Portfolio
   });
 
   return (
-    <article className="surface-card chart-card portfolio-chart-card">
+    <article className="pt-line">
       <div className="chart-card-header">
-        <div>
-          <p className="eyebrow">{copy.charts.portfolio.eyebrow}</p>
-          <h2 className="section-title">{copy.charts.portfolio.title}</h2>
-        </div>
+        {rangeStats?.percentChange != null && (
+          <div className="pt-movement">
+            <b className={rangeStats.percentChange >= 0 ? "value-positive" : "value-negative"}>
+              {formatSignedPercent(rangeStats.percentChange)}
+            </b>
+            <span
+              className={`pt-private ${rangeStats.percentChange < 0 ? "value-negative" : "value-positive"}`}
+            >
+              {rangeStats.latestPoint.value > chartData[0].value ? "+" : ""}
+              {formatChartValue(
+                rangeStats.latestPoint.value - chartData[0].value,
+                currency,
+                locale,
+              )}
+            </span>
+          </div>
+        )}
         <div className="chart-timeframes" aria-label={copy.charts.portfolio.timeframe}>
           {TIMEFRAME_OPTIONS.map((option) => (
             <button
@@ -196,36 +209,41 @@ export function PortfolioChart({ currency, language, series, status }: Portfolio
       {hasSeries ? (
         <div className="chart-workspace">
           {rangeStats == null ? null : (
-            <div className="chart-stat-strip" aria-label={copy.charts.portfolio.rangeSummary}>
-              <div>
-                <span>{copy.charts.common.range}</span>
-                <strong
-                  className={
-                    rangeStats.percentChange == null
-                      ? ""
-                      : rangeStats.percentChange >= 0
-                        ? "value-positive"
-                        : "value-negative"
-                  }
-                >
-                  {rangeStats.percentChange == null
-                    ? "-"
-                    : formatSignedPercent(rangeStats.percentChange)}
-                </strong>
+            <details className="pt-chart-stats">
+              <summary>{copy.charts.portfolio.rangeSummary}</summary>
+              <div className="chart-stat-strip" aria-label={copy.charts.portfolio.rangeSummary}>
+                <div>
+                  <span>{copy.charts.common.range}</span>
+                  <strong
+                    className={
+                      rangeStats.percentChange == null
+                        ? ""
+                        : rangeStats.percentChange >= 0
+                          ? "value-positive"
+                          : "value-negative"
+                    }
+                  >
+                    {rangeStats.percentChange == null
+                      ? "-"
+                      : formatSignedPercent(rangeStats.percentChange)}
+                  </strong>
+                </div>
+                <div>
+                  <span>{copy.charts.common.latest}</span>
+                  <strong>
+                    {formatChartValue(rangeStats.latestPoint.value, currency, locale)}
+                  </strong>
+                </div>
+                <div>
+                  <span>{copy.charts.common.high}</span>
+                  <strong>{formatChartValue(rangeStats.highPoint.value, currency, locale)}</strong>
+                </div>
+                <div>
+                  <span>{copy.charts.common.low}</span>
+                  <strong>{formatChartValue(rangeStats.lowPoint.value, currency, locale)}</strong>
+                </div>
               </div>
-              <div>
-                <span>{copy.charts.common.latest}</span>
-                <strong>{formatChartValue(rangeStats.latestPoint.value, currency, locale)}</strong>
-              </div>
-              <div>
-                <span>{copy.charts.common.high}</span>
-                <strong>{formatChartValue(rangeStats.highPoint.value, currency, locale)}</strong>
-              </div>
-              <div>
-                <span>{copy.charts.common.low}</span>
-                <strong>{formatChartValue(rangeStats.lowPoint.value, currency, locale)}</strong>
-              </div>
-            </div>
+            </details>
           )}
 
           <div
@@ -236,73 +254,79 @@ export function PortfolioChart({ currency, language, series, status }: Portfolio
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
           >
-            <ResponsiveContainer height={300} key={chartRenderKey} width="100%">
-              <AreaChart
-                data={chartData}
-                margin={{ top: 12, right: 10, left: 4, bottom: 8 }}
-                onMouseDown={handleChartMouseDown}
-                onMouseLeave={handleChartMouseUp}
-                onMouseMove={handleChartMouseMove}
-                onMouseUp={handleChartMouseUp}
-              >
-                <defs>
-                  <linearGradient id="portfolioArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="rgba(10, 126, 101, 0.34)" />
-                    <stop offset="100%" stopColor="rgba(10, 126, 101, 0.04)" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="4 5" vertical={false} />
-                <XAxis
-                  dataKey="timestamp"
-                  type="number"
-                  scale="time"
-                  domain={xDomain}
-                  ticks={xAxisTicks}
-                  tickFormatter={(value: number | string) =>
-                    formatTimeAxisTick(value, locale, xAxisSpan)
-                  }
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={28}
-                  height={36}
-                  tickMargin={8}
-                  stroke="var(--chart-axis)"
-                />
-                <YAxis
-                  tickFormatter={(value: number) => formatAxisValue(value, locale)}
-                  tickLine={false}
-                  axisLine={false}
-                  width={64}
-                  domain={yDomain}
-                  tickCount={5}
-                  tickMargin={12}
-                  stroke="var(--chart-axis)"
-                />
-                <Tooltip
-                  cursor={{ stroke: "rgba(10, 126, 101, 0.2)", strokeWidth: 1 }}
-                  content={<PortfolioChartTooltip currency={currency} language={language} />}
-                />
-                {!hasActiveSelection || selection == null ? null : (
-                  <ReferenceArea
-                    x1={getUtcDateTime(selection.startDate)}
-                    x2={getUtcDateTime(selection.endDate)}
-                    stroke="rgba(23, 107, 85, 0.18)"
-                    fill="rgba(23, 107, 85, 0.10)"
-                    ifOverflow="hidden"
+            <div className="pt-plot">
+              <ResponsiveContainer height="100%" key={chartRenderKey} width="100%">
+                <AreaChart
+                  data={chartData}
+                  margin={{ top: 12, right: 10, left: 4, bottom: 8 }}
+                  onMouseDown={handleChartMouseDown}
+                  onMouseLeave={handleChartMouseUp}
+                  onMouseMove={handleChartMouseMove}
+                  onMouseUp={handleChartMouseUp}
+                >
+                  <defs>
+                    <linearGradient id="portfolioArea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#ff79384a" />
+                      <stop offset="100%" stopColor="#ff944c03" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    stroke="var(--chart-grid)"
+                    strokeDasharray="4 5"
+                    vertical={false}
                   />
-                )}
-                <Area
-                  isAnimationActive={false}
-                  type="linear"
-                  dataKey="value"
-                  stroke="var(--accent)"
-                  strokeWidth={2.5}
-                  fill="url(#portfolioArea)"
-                  dot={false}
-                  activeDot={{ r: 4, fill: "var(--accent-strong)" }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+                  <XAxis
+                    dataKey="timestamp"
+                    type="number"
+                    scale="time"
+                    domain={xDomain}
+                    ticks={xAxisTicks}
+                    tickFormatter={(value: number | string) =>
+                      formatTimeAxisTick(value, locale, xAxisSpan)
+                    }
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={28}
+                    height={36}
+                    tickMargin={8}
+                    stroke="var(--chart-axis)"
+                  />
+                  <YAxis
+                    tickFormatter={(value: number) => formatAxisValue(value, locale)}
+                    tickLine={false}
+                    axisLine={false}
+                    width={64}
+                    domain={yDomain}
+                    tickCount={5}
+                    tickMargin={12}
+                    stroke="var(--chart-axis)"
+                  />
+                  <Tooltip
+                    cursor={{ stroke: "rgba(251, 96, 42, 0.3)", strokeWidth: 1 }}
+                    content={<PortfolioChartTooltip currency={currency} language={language} />}
+                  />
+                  {!hasActiveSelection || selection == null ? null : (
+                    <ReferenceArea
+                      x1={getUtcDateTime(selection.startDate)}
+                      x2={getUtcDateTime(selection.endDate)}
+                      stroke="rgba(251, 96, 42, 0.18)"
+                      fill="rgba(251, 96, 42, 0.10)"
+                      ifOverflow="hidden"
+                    />
+                  )}
+                  <Area
+                    isAnimationActive={false}
+                    type="linear"
+                    dataKey="value"
+                    stroke="var(--pt-orange)"
+                    strokeWidth={2.5}
+                    fill="url(#portfolioArea)"
+                    dot={false}
+                    activeDot={{ r: 4, fill: "var(--pt-orange)" }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
             <div
               className={
                 hasActiveSelection && selectionPoints != null && selectionPercent != null

@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { PortfolioChoice } from "@/components/app-shell";
 import { PendingBanner } from "@/components/loading-indicator";
 import { sortInstrumentOptions } from "@/lib/transactions/instrument-selection";
 import { getUiCopy } from "@/lib/ui/copy";
@@ -232,14 +233,12 @@ export function TransactionWorkspaceClient({
 
   return (
     <section className="transactions-page transactions-workspace" aria-busy={isSyncingWorkspace}>
-      <div className="workstation-topbar">
+      <div className="pt-heading">
         <div>
-          <p className="eyebrow">{copy.transactions.pageEyebrow}</p>
-          <h1>{copy.transactions.pageTitle}</h1>
-          <p>
-            {copy.transactions.pageDescription} {selectedPortfolioName}
-          </p>
+          <h1>{language === "TH" ? "ธุรกรรม" : "Transactions"}</h1>
+          <PortfolioChoice />
         </div>
+        <span className="sr-only">{selectedPortfolioName}</span>
       </div>
 
       <div className="transaction-summary-strip" aria-label={copy.transactions.summaryLabel}>

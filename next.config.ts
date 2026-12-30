@@ -5,15 +5,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/test", destination: "/test.html" }];
   },
-  async redirects() {
-    return [
-      {
-        source: "/holdings",
-        destination: "/",
-        permanent: false,
-      },
-    ];
-  },
   images: {
     remotePatterns: [
       {

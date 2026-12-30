@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const selection = await getPagePortfolioSelection();
-  if (!selection) return <PortfolioUnavailable />;
+  if ("unavailable" in selection) return <PortfolioUnavailable resetAt={selection.resetAt} />;
   const { selectedPortfolio } = selection;
 
   redirect(getPortfolioDashboardPath(selectedPortfolio.key));

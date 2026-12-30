@@ -48,6 +48,7 @@ function getTimeframeStartDate(key: TimeframeKey, latestDate: string) {
     "1W": 7,
     "1M": 30,
     "3M": 90,
+    "6M": 183,
     "1Y": 365,
     "3Y": 1095,
     "5Y": 1825,

@@ -18,6 +18,24 @@ export function databaseOutageCode(error: unknown): string | null {
   return null;
 }
 
+// Only present the monthly reset for a confirmed network allowance error.
+// SQLSTATE 53000 can also describe unrelated resource limits.
+export function networkAllowanceReset(error: unknown, now = new Date()) {
+  const seen = new Set<unknown>();
+  while (error instanceof Error && !seen.has(error)) {
+    seen.add(error);
+    if (
+      "code" in error &&
+      error.code === "53000" &&
+      /transfer|egress|network allowance/i.test(error.message)
+    ) {
+      return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+    }
+    error = error.cause;
+  }
+  return null;
+}
+
 export function reportDatabaseOutage(error: unknown) {
   const code = databaseOutageCode(error);
   if (!code) return false;

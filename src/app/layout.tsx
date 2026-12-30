@@ -1,6 +1,5 @@
 import { ALL_PORTFOLIOS_SELECTION_KEY } from "@/lib/portfolio/paths";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { getAdminSession } from "@/lib/auth/admin";
@@ -10,11 +9,7 @@ import { getServerUiLanguage } from "@/lib/ui/server";
 import { getHtmlLanguage } from "@/lib/ui/translations";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
+import "./portfolio.css";
 
 export const metadata: Metadata = {
   title: "PortfolioTrack",
@@ -24,11 +19,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Independent reads (two cookie reads + one cached DB read) — run concurrently.
-  const [language, session, portfolioSelection] = await Promise.all([
+  const [language, session, result] = await Promise.all([
     getServerUiLanguage(),
     getAdminSession(),
     getPagePortfolioSelection(),
   ]);
+  const portfolioSelection = "unavailable" in result ? null : result;
   const htmlLanguage = getHtmlLanguage(language);
 
   return (
@@ -52,7 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           }}
         />
       </head>
-      <body className={inter.variable}>
+      <body>
         <UiPreferencesProvider initialLanguage={language}>
           <AppShell
             isAdmin={session != null}

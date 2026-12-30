@@ -49,6 +49,7 @@ test("portfolio chart helper formatters preserve display copy", () => {
     "1W",
     "1M",
     "3M",
+    "6M",
     "YTD",
     "1Y",
     "3Y",
@@ -75,6 +76,7 @@ test("portfolio chart timeframe helpers preserve intraday and daily fallbacks", 
     createTimelinePoint("2026-01-07", 120, "1d"),
   ];
 
+  assert.equal(getTimeframeStartDate("6M", "2026-07-03"), "2026-01-01T00:00:00.000Z");
   assert.equal(getTimeframeStartDate("1D", "2026-01-07"), "2026-01-06T00:00:00.000Z");
   assert.equal(getTimeframeStartDate("YTD", "2026-01-07"), "2026-01-01T00:00:00.000Z");
   assert.equal(getTimeframeStartDate("ALL", "2026-01-07"), null);

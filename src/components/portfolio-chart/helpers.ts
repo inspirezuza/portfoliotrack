@@ -14,7 +14,18 @@ import {
 } from "@/lib/charts/time-axis";
 import type { getUiCopy } from "@/lib/ui/copy";
 
-export type TimeframeKey = "1D" | "5D" | "1W" | "1M" | "3M" | "YTD" | "1Y" | "3Y" | "5Y" | "ALL";
+export type TimeframeKey =
+  | "1D"
+  | "5D"
+  | "1W"
+  | "1M"
+  | "3M"
+  | "6M"
+  | "YTD"
+  | "1Y"
+  | "3Y"
+  | "5Y"
+  | "ALL";
 
 export type ChartPoint = PortfolioTimelinePoint &
   TimeAxisPoint & {
@@ -32,6 +43,7 @@ export const TIMEFRAME_OPTIONS: TimeframeKey[] = [
   "1W",
   "1M",
   "3M",
+  "6M",
   "YTD",
   "1Y",
   "3Y",
@@ -110,6 +122,7 @@ export function getTimeframeStartDate(key: TimeframeKey, latestDate: string) {
     "1W": 7,
     "1M": 30,
     "3M": 90,
+    "6M": 183,
     "1Y": 365,
     "3Y": 1095,
     "5Y": 1825,

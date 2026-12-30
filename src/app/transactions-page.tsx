@@ -64,7 +64,7 @@ export default async function TransactionsPage({
     Promise.resolve(searchParams).then((value) => value ?? {}),
     getPagePortfolioSelection({ portfolioKey }),
   ]);
-  if (!selection) return <PortfolioUnavailable />;
+  if ("unavailable" in selection) return <PortfolioUnavailable resetAt={selection.resetAt} />;
   const { selectedPortfolio } = selection;
   const copy = getUiCopy(language);
   const selectedPortfolioTransactionsPath = appendSearchParams(

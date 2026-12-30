@@ -36,7 +36,7 @@ export default async function TransactionsRedirectPage({
   searchParams,
 }: TransactionsRedirectPageProps) {
   const selection = await getPagePortfolioSelection();
-  if (!selection) return <PortfolioUnavailable />;
+  if ("unavailable" in selection) return <PortfolioUnavailable resetAt={selection.resetAt} />;
   const { selectedPortfolio } = selection;
   const resolvedSearchParams = (await searchParams) ?? {};
 

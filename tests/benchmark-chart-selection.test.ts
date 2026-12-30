@@ -60,6 +60,7 @@ test("benchmark chart option lists preserve visible control ordering", () => {
     "1W",
     "1M",
     "3M",
+    "6M",
     "YTD",
     "1Y",
     "3Y",

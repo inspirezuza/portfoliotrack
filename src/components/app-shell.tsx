@@ -1,236 +1,175 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useTransition, type ReactNode } from "react";
+import { createContext, useContext, useTransition, type ReactNode } from "react";
 import { PendingBanner } from "@/components/loading-indicator";
 import { PendingSubmitButton } from "@/components/pending-submit-button";
 import { PortfolioSwitcher } from "@/components/portfolio-switcher";
 import {
   getPortfolioDashboardPath,
+  getPortfolioHoldingsPath,
   getPortfolioKeyFromPathname,
   getPortfolioTransactionsPath,
-  isPortfolioTransactionsPath,
 } from "@/lib/portfolio/paths";
 import { getUiCopy } from "@/lib/ui/copy";
 import { useUiPreferences } from "@/lib/ui/preferences";
-import { languages, type UiTheme } from "@/lib/ui/translations";
 import type { PortfolioListItem } from "@/server/portfolios";
 
-type NavItem = {
-  label: "dashboard" | "transactions";
-  icon: NavIconName;
+const paths = {
+  overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  holdings: "M11 3a9 9 0 1 0 10 10H11z M15 2v7h7a8.5 8.5 0 0 0-7-7Z",
+  transactions: "M3 7h17l-4-4 M21 17H4l4 4",
+  portfolios: "M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6l3 4 M2 7h3",
+  wallet:
+    "M19 8V5a2 2 0 0 0-2-2L5 5a3 3 0 0 0-2 3v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a1 1 0 0 0-1-1H3 M21 12h-5v4h5",
+  plus: "M12 5v14M5 12h14",
+  refresh: "M3 12a9 9 0 1 0 3-7L3 8m0-6v6h6",
+  moon: "M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M18 6l1-1M5 19l1-1",
+  globe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18",
+  eye: "M3 12Q12-3 22 12 12 27 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  hidden: "M2 3l20 18M9 5q7-2 13 7l-2 3M5 8l-3 4q7 10 15 5",
+  down: "m6 9 6 6 6-6",
+  arrow: "M4 12h16l-6-6m6 6-6 6",
+  account: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0",
 };
-
-type NavIconName = "dashboard" | "transactions";
-type ThemeIconName = UiTheme;
-
-const navItems: NavItem[] = [
-  { label: "dashboard", icon: "dashboard" },
-  { label: "transactions", icon: "transactions" },
-];
-
-function getNavItemHref(item: NavItem, portfolioKey: string) {
-  return item.label === "dashboard"
-    ? getPortfolioDashboardPath(portfolioKey)
-    : getPortfolioTransactionsPath(portfolioKey);
-}
-
-function isActivePath(pathname: string, item: NavItem, href: string) {
-  if (item.label === "dashboard") {
-    return pathname === "/" || pathname === href;
-  }
-
-  return pathname === "/transactions" || pathname === href || isPortfolioTransactionsPath(pathname);
-}
-
-function NavIcon({ name }: { name: NavIconName }) {
-  const iconPaths: Record<NavIconName, ReactNode> = {
-    dashboard: (
-      <>
-        <rect x="3.25" y="3.25" width="7" height="7.6" rx="2.2" />
-        <rect x="13.75" y="3.25" width="7" height="4.9" rx="2.2" />
-        <rect x="13.75" y="11.55" width="7" height="9.2" rx="2.2" />
-        <rect x="3.25" y="14.25" width="7" height="6.5" rx="2.2" />
-      </>
-    ),
-    transactions: (
-      <>
-        <path d="M6.2 3.5h10.2a2.2 2.2 0 0 1 2.2 2.2v14l-2.4-1.2-2.3 1.2-2.3-1.2-2.3 1.2-2.3-1.2-2.4 1.2v-14a2.2 2.2 0 0 1 2.2-2.2Z" />
-        <path d="M8.2 8.2h7.6" />
-        <path d="M8.2 11.7h7.6" />
-        <path d="m10.1 15.6-1.7-1.7 1.7-1.7" />
-        <path d="M8.5 13.9h7" />
-        <path d="m13.9 15.6 1.7-1.7-1.7-1.7" />
-      </>
-    ),
-  };
-
+export function Glyph({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
   return (
-    <span className="nav-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" focusable="false">
-        {iconPaths[name]}
-      </svg>
-    </span>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
   );
 }
-
-function ThemeIcon({ name }: { name: ThemeIconName }) {
-  const iconPaths: Record<ThemeIconName, ReactNode> = {
-    light: (
-      <>
-        <circle cx="12" cy="12" r="4.1" />
-        <path d="M12 2.9v2" />
-        <path d="M12 19.1v2" />
-        <path d="m4.3 4.3 1.4 1.4" />
-        <path d="m18.3 18.3 1.4 1.4" />
-        <path d="M2.9 12h2" />
-        <path d="M19.1 12h2" />
-        <path d="m4.3 19.7 1.4-1.4" />
-        <path d="m18.3 5.7 1.4-1.4" />
-      </>
-    ),
-    dark: <path d="M20.2 14.2a7.5 7.5 0 0 1-10.4-10.4 8.2 8.2 0 1 0 10.4 10.4Z" />,
-  };
-
+type Accounts = { portfolios: PortfolioListItem[]; selectedPortfolioKey: string };
+const PortfolioContext = createContext<Accounts | null>(null);
+export function PortfolioChoice() {
+  const accounts = useContext(PortfolioContext);
+  const { language } = useUiPreferences();
+  const copy = getUiCopy(language).shell;
+  if (!accounts?.portfolios.length) return null;
   return (
-    <span className="preference-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" focusable="false">
-        {iconPaths[name]}
-      </svg>
-    </span>
+    <div className="pt-choice">
+      <Glyph name="wallet" size={16} />
+      <PortfolioSwitcher
+        aggregateLabel={copy.allPortfolios}
+        canManage={false}
+        label={copy.portfolioLabel}
+        manageLabel={copy.managePortfolios}
+        portfolios={accounts.portfolios}
+        selectedPortfolioKey={accounts.selectedPortfolioKey}
+        switchingLabel={copy.switchingPortfolio}
+      />
+      <Glyph name="down" size={15} />
+    </div>
   );
 }
-
 export function AppShell({
   children,
   isAdmin,
   portfolios,
   selectedPortfolioKey,
-}: {
-  children: ReactNode;
-  isAdmin: boolean;
-  portfolios: PortfolioListItem[];
-  selectedPortfolioKey: string;
-}) {
+}: Accounts & { children: ReactNode; isAdmin: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const currentPortfolioKey = getPortfolioKeyFromPathname(pathname) ?? selectedPortfolioKey;
   const { language, theme, setLanguage, setTheme } = useUiPreferences();
-  const [isLanguagePending, startLanguageTransition] = useTransition();
+  const [changing, transition] = useTransition();
   const copy = getUiCopy(language).shell;
-
+  const th = language === "TH";
+  const key = getPortfolioKeyFromPathname(pathname) ?? selectedPortfolioKey;
+  const home = getPortfolioDashboardPath(key);
+  const links = [
+    ["overview", th ? "ภาพรวม" : "Overview", home],
+    ["holdings", th ? "สินทรัพย์" : "Holdings", getPortfolioHoldingsPath(key)],
+    ["transactions", th ? "ธุรกรรม" : "Transactions", getPortfolioTransactionsPath(key)],
+    ["portfolios", th ? "จัดการพอร์ต" : "Portfolios", "/portfolios"],
+  ] as const;
+  const nextTheme = theme === "light" ? "dark" : "light";
   return (
-    <div className="app-shell">
-      <div className="shell-frame">
-        <aside className="shell-sidebar" aria-label={copy.mainNavigation}>
-          <Link
-            href={getPortfolioDashboardPath(currentPortfolioKey)}
-            className="brand-mark"
-            aria-label={copy.homeLabel}
-          >
-            P
-          </Link>
-
-          <nav className="shell-nav" aria-label={copy.primaryNavigation}>
-            {navItems.map((item) => {
-              const href = getNavItemHref(item, currentPortfolioKey);
-              const active = isActivePath(pathname, item, href);
-
-              return (
+    <PortfolioContext.Provider value={{ portfolios, selectedPortfolioKey }}>
+      <div className="pt-app">
+        <header className="pt-header">
+          <div className="pt-wrap">
+            <Link href={home} prefetch={false} className="pt-brand" aria-label={copy.homeLabel}>
+              <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+                <path fill="#ff9f65" d="M0 29 6 15h8L8 29z" />
+                <path fill="#ff7638" d="m10 29 9-21h8l-9 21z" />
+                <path fill="#fa501c" d="M20 29 31 3h5l-8 26z" />
+              </svg>
+              PortfolioTrack
+            </Link>
+            <nav aria-label={copy.primaryNavigation}>
+              {links.map(([name, label, href]) => {
+                const active =
+                  href === pathname ||
+                  (name === "overview" && pathname === "/") ||
+                  (name === "holdings" && pathname.startsWith("/assets/"));
+                return (
+                  <Link
+                    prefetch={false}
+                    key={name}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <Glyph name={name} />
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="pt-tools">
+              <button
+                type="button"
+                aria-label={th ? "เปลี่ยนเป็นภาษาอังกฤษ" : "Switch to Thai"}
+                disabled={changing}
+                onClick={() => {
+                  setLanguage(th ? "EN" : "TH");
+                  transition(() => router.refresh());
+                }}
+              >
+                <Glyph name="globe" size={17} />
+                {language}
+              </button>
+              <button
+                type="button"
+                aria-label={copy.theme[nextTheme]}
+                onClick={() => setTheme(nextTheme)}
+              >
+                <Glyph name={theme === "dark" ? "sun" : "moon"} size={20} />
+              </button>
+              <span className="pt-divider" />
+              {isAdmin ? (
+                <form action="/api/auth/logout" method="post">
+                  <PendingSubmitButton className="pt-logout" pendingLabel={copy.signingOut}>
+                    {th ? "ออกจากระบบ" : "Logout"}
+                  </PendingSubmitButton>
+                </form>
+              ) : (
                 <Link
-                  key={item.label}
-                  href={href}
-                  className={`nav-link${active ? " nav-link-active" : ""}`}
-                  aria-label={copy.nav[item.label]}
-                  title={copy.nav[item.label]}
+                  prefetch={false}
+                  href="/login"
+                  className="pt-avatar"
+                  aria-label={th ? "บัญชีผู้ดูแล" : "Admin account"}
+                  title={th ? "บัญชีผู้ดูแล" : "Admin account"}
                 >
-                  <NavIcon name={item.icon} />
-                  <span className="nav-short">{copy.navShort[item.label]}</span>
-                  <span className="nav-full">{copy.nav[item.label]}</span>
+                  <Glyph name="account" size={17} />
                 </Link>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="shell-main">
-          <header className="shell-header">
-            <div className="brand-lockup">
-              <p className="brand-name">PortfolioTrack</p>
-              {copy.appTagline ? <p className="brand-subtitle">{copy.appTagline}</p> : null}
+              )}
             </div>
-
-            <div className="shell-actions">
-              <PortfolioSwitcher
-                aggregateLabel={copy.allPortfolios}
-                canManage={isAdmin}
-                label={copy.portfolioLabel}
-                manageLabel={copy.managePortfolios}
-                portfolios={portfolios}
-                selectedPortfolioKey={selectedPortfolioKey}
-                switchingLabel={copy.switchingPortfolio}
-              />
-
-              <div className="shell-utility-actions">
-                <div className="preference-group" aria-label={copy.language}>
-                  {languages.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      data-preference-kind="language"
-                      data-preference-value={item}
-                      className="preference-button"
-                      onClick={() => {
-                        setLanguage(item);
-                        startLanguageTransition(() => {
-                          router.refresh();
-                        });
-                      }}
-                      disabled={isLanguagePending}
-                      aria-busy={isLanguagePending && language === item}
-                      aria-pressed={language === item}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="preference-group" aria-label={copy.themeLabel}>
-                  {(["light", "dark"] satisfies UiTheme[]).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      data-preference-kind="theme"
-                      data-preference-value={item}
-                      className="preference-button preference-icon-button"
-                      onClick={() => setTheme(item)}
-                      aria-pressed={theme === item}
-                      aria-label={copy.theme[item]}
-                      title={copy.theme[item]}
-                    >
-                      <ThemeIcon name={item} />
-                    </button>
-                  ))}
-                </div>
-
-                {isAdmin ? (
-                  <form action="/api/auth/logout" method="post" className="auth-form">
-                    <PendingSubmitButton className="auth-button" pendingLabel={copy.signingOut}>
-                      <span className="auth-button-full">Logout</span>
-                      <span className="auth-button-short" aria-hidden="true" />
-                    </PendingSubmitButton>
-                  </form>
-                ) : null}
-              </div>
-            </div>
-          </header>
-
-          {isLanguagePending ? <PendingBanner label={copy.changingLanguage} /> : null}
-
-          <main className="shell-content">{children}</main>
-        </div>
+          </div>
+        </header>
+        {changing ? <PendingBanner label={copy.changingLanguage} /> : null}
+        <main className="pt-main pt-wrap">{children}</main>
       </div>
-    </div>
+    </PortfolioContext.Provider>
   );
 }
