@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { networkAllowanceReset, reportDatabaseOutage } from "@/lib/db/availability";
+import { monthlyAllowanceHint, reportDatabaseOutage } from "@/lib/db/availability";
 import {
   ALL_PORTFOLIOS_SELECTION_KEY,
   PORTFOLIO_COOKIE_KEY,
@@ -90,7 +90,7 @@ export async function getPagePortfolioSelection(options?: { portfolioKey?: strin
     return await getPortfolioSelection(options);
   } catch (error) {
     if (!reportDatabaseOutage(error)) throw error;
-    return { unavailable: true, resetAt: networkAllowanceReset(error) } as const;
+    return { unavailable: true, resetAt: monthlyAllowanceHint(error) } as const;
   }
 }
 

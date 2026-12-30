@@ -47,14 +47,14 @@ export function PortfolioUnavailable({ resetAt }: { resetAt: string | null }) {
         </div>
         <h1>
           {date
-            ? t("โควตาส่งข้อมูลเดือนนี้เต็มแล้ว", "Monthly data transfer limit reached")
+            ? t("ฐานข้อมูลถึงขีดจำกัดการใช้งาน", "Database usage limit reached")
             : t("เชื่อมต่อพอร์ตไม่ได้ชั่วคราว", "Portfolio data is temporarily unavailable")}
         </h1>
         <p role="status">
           {date
             ? t(
-                "ข้อมูลพอร์ตยังอยู่ในระบบ ลองเปิดอีกครั้งหลังโควตารีเซ็ต",
-                "Your portfolio is still stored. Try again after the allowance resets.",
+                "หากใช้โควตาส่งข้อมูลของ Neon ครบแล้ว ให้ลองเปิดพอร์ตอีกครั้งหลังเริ่มรอบใหม่",
+                "If Neon’s monthly transfer allowance is exhausted, try again after it resets.",
               )
             : t(
                 "ยังโหลดข้อมูลจากฐานข้อมูลไม่ได้ ลองใหม่ภายหลัง หรือเปิดไฟล์ที่เคยส่งออกไว้เพื่อดูรายการ",

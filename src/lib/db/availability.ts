@@ -18,18 +18,26 @@ export function databaseOutageCode(error: unknown): string | null {
   return null;
 }
 
-// Only present the monthly reset for a confirmed network allowance error.
-// SQLSTATE 53000 can also describe unrelated resource limits.
-export function networkAllowanceReset(error: unknown, now = new Date()) {
+// Neon sometimes returns only SQLSTATE 53000, without the name of the
+// exhausted resource. Offer its reset time as guidance, not a diagnosis.
+export function monthlyAllowanceHint(
+  error: unknown,
+  now = new Date(),
+  databaseUrl = process.env.DATABASE_URL,
+) {
+  if (databaseOutageCode(error) !== "53000") return null;
+  const isNeon =
+    databaseUrl &&
+    URL.canParse(databaseUrl) &&
+    new URL(databaseUrl).hostname.endsWith(".neon.tech");
   const seen = new Set<unknown>();
   while (error instanceof Error && !seen.has(error)) {
     seen.add(error);
-    if (
-      "code" in error &&
-      error.code === "53000" &&
-      /transfer|egress|network allowance/i.test(error.message)
-    ) {
-      return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+    if ("code" in error && error.code === "53000") {
+      if (/disk full|out of memory|storage limit/i.test(error.message)) return null;
+      if (isNeon || /transfer|egress|network allowance/i.test(error.message)) {
+        return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+      }
     }
     error = error.cause;
   }
